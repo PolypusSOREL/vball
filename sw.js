@@ -2,7 +2,7 @@
 // pour qu'elle s'ouvre sans Internet. Les stats restent dans le téléphone (clé vb41).
 //
 // Pour publier une nouvelle version : changer le numéro ci-dessous.
-var CACHE = 'vball-v4.1-1';
+var CACHE = 'vball-v4.2-1';
 var FILES = [
   './',
   './index.html',

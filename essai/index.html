@@ -68,6 +68,7 @@ body {
 .order-slots div small { display: block; font-size: 13px; color: #9090a8; font-weight: 700; }
 .order-net { text-align: center; font-size: 11px; letter-spacing: 3px; color: #9090a8; border-bottom: 2px solid #9090a8; padding-bottom: 2px; margin-top: 6px; }
 .order-slots div.next { border-color: #4f8eff; box-shadow: 0 0 0 1px #4f8eff; }
+.order-slots div.sel { border-color: #f5c518; box-shadow: 0 0 0 2px #f5c518; background: rgba(245,197,24,.12); }
 .order-names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
 .order-names button { height: 56px; border-radius: 12px; border: 1px solid #4a4a6a; background: #1e1e2e; color: #fff; font-size: 19px; font-weight: 700; font-family: inherit; }
 .order-names button.used { opacity: .3; }
@@ -438,7 +439,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.2 <span style="font-size:10px;color:#ffb800;">ESSAI 1</span></span>
+    <span class="logo">VBALL 4.2 <span style="font-size:10px;color:#ffb800;">ESSAI 2</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -523,7 +524,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <div class="order-overlay" id="orderOverlay">
   <div class="order-box">
     <h3 id="orderTitle">Ordre de départ</h3>
-    <p class="order-help" id="orderHelp">Touche les 6 joueuses dans l'ordre de la feuille de match (1 = au service). La libero remplace la centrale toute seule.</p>
+    <p class="order-help" id="orderHelp">Touche les 6 joueuses dans l'ordre de la feuille de match (1 = au service). La libero remplace la centrale toute seule. Pour échanger deux filles, touche-les dans la grille.</p>
     <p class="order-warn" id="orderWarn"></p>
     <div class="order-net">FILET</div>
     <div class="order-slots" id="orderSlots"></div>
@@ -1233,7 +1234,7 @@ function renderPlayers() {
 // ═══ 4.1 : ORDRE DE DÉPART ═══
 // On touche les 6 joueuses dans l'ordre de la feuille de match. Si le set est déjà
 // commencé, on refait tout le set avec le bon ordre : serveuses, services, rotations.
-var _order = [], _orderNow = false;
+var _order = [], _orderNow = false, _oSel = -1;
 function orderCandidates() { var s = S(), m = M(); return activeNames(s, m).filter(function(n){ return roleOf(s, n) !== 'L'; }); }
 // 4.2 : en plein set, on demande d'abord : positions actuelles ou ordre de départ
 function openOrder() {
@@ -1247,10 +1248,10 @@ document.getElementById('ordQStart').onclick = function(){ closeOrdQ(); openOrde
 document.getElementById('ordQCancel').onclick = closeOrdQ;
 function openOrderMode(now) {
   var s = S(), m = M(); ensureLineup(s, m);
-  _order = []; _orderNow = now;
+  _order = []; _orderNow = now; _oSel = -1;
   document.getElementById('orderTitle').textContent = (now ? 'Positions actuelles · Set ' : 'Ordre de départ · Set ') + m.curSet;
   var nr = buildRallies(s).length;
-  document.getElementById('orderWarn').textContent = now ? 'Touche les 6 filles selon leur position sur le terrain en ce moment (la centrale, pas la libero). Le pointage et les échanges déjà joués ne changent pas.' :
+  document.getElementById('orderWarn').textContent = now ? 'Touche les 6 filles selon leur position sur le terrain en ce moment (la centrale, pas la libero), ou « Comme à l\'écran » puis touche deux filles dans la grille pour les échanger. Le pointage et les échanges déjà joués ne changent pas.' :
     (setHasRallies(s) ? 'Set commencé : les ' + nr + ' échanges déjà joués seront recalculés avec ce nouvel ordre.' : '');
   document.getElementById('orderLast').style.display = (!now && lastMatchStart()) ? '' : 'none';
   document.getElementById('orderBase').style.display = now ? 'none' : '';
@@ -1270,21 +1271,33 @@ function lastMatchStart() {
 function renderOrder() {
   var h = '';
   // disposé comme sur le terrain : 4 3 2 en avant, 5 6 1 en arrière (le 1 en bas à droite)
-  [3,2,1,4,5,0].forEach(function(i){ h += '<div class="' + (i === _order.length ? 'next' : '') + '"><small>' + (i+1) + (i === 0 ? (_orderNow ? '' : ' · service') : '') + '</small>' + (_order[i] || '') + '</div>'; });
+  [3,2,1,4,5,0].forEach(function(i){ h += '<div data-oi="' + i + '" class="' + (i === _oSel ? 'sel' : (i === _order.length ? 'next' : '')) + '"><small>' + (i+1) + (i === 0 ? (_orderNow ? '' : ' · service') : '') + '</small>' + (_order[i] || '') + '</div>'; });
   document.getElementById('orderSlots').innerHTML = h;
   document.getElementById('orderNames').innerHTML = orderCandidates().map(function(n){
     return '<button class="' + (_order.indexOf(n) >= 0 ? 'used' : '') + '" data-o="' + n + '">' + n + '</button>'; }).join('');
   document.getElementById('orderOk').disabled = _order.length !== 6;
   document.getElementById('orderOk').style.opacity = _order.length === 6 ? 1 : .4;
 }
+// 4.2 : toucher deux filles dans la grille les fait changer de place (le reste ne bouge pas)
+document.getElementById('orderSlots').addEventListener('click', function(e){
+  var d = e.target.closest('[data-oi]'); if (!d) return;
+  var i = parseInt(d.getAttribute('data-oi'), 10);
+  if (!_order[i]) { _oSel = -1; renderOrder(); return; }
+  if (_oSel < 0) _oSel = i;
+  else if (_oSel === i) _oSel = -1;
+  else { var x = _order[_oSel]; _order[_oSel] = _order[i]; _order[i] = x; _oSel = -1; }
+  renderOrder();
+});
 document.getElementById('orderNames').addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
   var n = b.getAttribute('data-o'), i = _order.indexOf(n);
+  if (_oSel >= 0 && i < 0) { _order[_oSel] = n; _oSel = -1; renderOrder(); return; }   // case choisie + fille du banc : elle prend cette place
+  _oSel = -1;
   if (i >= 0) _order = _order.slice(0, i);          // retoucher un nom : on reprend à partir de lui
   else if (_order.length < 6) _order.push(n);
   renderOrder();
 });
-document.getElementById('orderClear').onclick = function(){ _order = []; renderOrder(); };
+document.getElementById('orderClear').onclick = function(){ _order = []; _oSel = -1; renderOrder(); };
 document.getElementById('orderBase').onclick = function(){
   var c = orderCandidates(); _order = BASE_LINEUP.filter(function(n){ return c.indexOf(n) >= 0; }); renderOrder();
 };
