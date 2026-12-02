@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
-<title>VBall 4.1 essai</title>
+<title>VBall 4.2 essai</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -101,7 +101,7 @@ body {
 }
 .sbtn.plus { background: #4f8eff; color: #fff; }
 .sbtn.minus { background: #3a3a52; color: #d0d0e0; }
-.vs-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vs-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; padding-top: 2px; }
 .vs-txt { font-size: 12px; color: #b0b0c8; font-weight: 700; }
 .swap-btn {
   width: 30px; height: 30px; border-radius: 50%;
@@ -351,7 +351,10 @@ body.corr .players, body.corr .actions, body.corr .sets { opacity: .25; pointer-
   border: none; border-radius: 16px; background: #ff2a2a; color: #fff;
   font-size: 22px; font-weight: 900; letter-spacing: .04em; font-family: inherit; cursor: pointer;
 }
-body.corr .corr-exit { display: block; }
+body.corr .corr-exit { display: block; position: fixed; left: 0; right: 0; top: 56%; margin: 0 12px; width: auto; z-index: 300; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
+/* 4.2 : point rouge pour entrer en correction, au-dessus du VS */
+.corr-dot { width: 26px; height: 26px; border-radius: 50%; background: #ff2a2a; border: 2px solid #fff; cursor: pointer; padding: 0; flex: none; }
+body.corr .corr-dot { visibility: hidden; }
 
 /* 3.9 : écran courbe du set */
 .curve-box { background: #16161f; border: 1px solid #252535; border-radius: 12px; padding: 8px; flex: none; }
@@ -435,7 +438,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.1 <span style="font-size:10px;color:#ffb800;">ESSAI 5</span></span>
+    <span class="logo">VBALL 4.2 <span style="font-size:10px;color:#ffb800;">ESSAI 1</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -456,7 +459,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
       </div>
     </div>
     <div class="vs-col">
-
+      <button class="corr-dot" id="corrDot" title="Corriger le score"></button>
       <span class="vs-txt">VS</span>
       <button class="swap-btn" id="swapBtn">⇄</button>
     </div>
@@ -488,7 +491,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
   <button class="serve-btn" id="srvNous">NOUS servons</button>
   <button class="serve-btn" id="srvEux">EUX servent</button>
 </div>
-<button class="corr-exit" id="corrExit">CORRECTION · TERMINER</button>
+<button class="corr-exit" id="corrExit">CORRECTION TERMINÉE</button>
 <label class="hap" id="hapLbl"><input type="checkbox" switch id="hapChk"></label>
 
 <!-- CONFIRM MODAL (generic) -->
@@ -520,7 +523,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <div class="order-overlay" id="orderOverlay">
   <div class="order-box">
     <h3 id="orderTitle">Ordre de départ</h3>
-    <p class="order-help">Touche les 6 joueuses dans l'ordre de la feuille de match (1 = au service). La libero remplace la centrale toute seule.</p>
+    <p class="order-help" id="orderHelp">Touche les 6 joueuses dans l'ordre de la feuille de match (1 = au service). La libero remplace la centrale toute seule.</p>
     <p class="order-warn" id="orderWarn"></p>
     <div class="order-net">FILET</div>
     <div class="order-slots" id="orderSlots"></div>
@@ -528,12 +531,24 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
     <div class="order-quick">
       <button class="cbtn cancel" id="orderBase">Base</button>
       <button class="cbtn cancel" id="orderLast">Dernier match</button>
+      <button class="cbtn cancel" id="orderCur">Comme à l'écran</button>
       <button class="cbtn cancel" id="orderClear">Effacer</button>
     </div>
     <div class="confirm-btns">
       <button class="cbtn cancel" id="orderCancel">Annuler</button>
       <button class="cbtn confirmBlue" id="orderOk">OK</button>
     </div>
+  </div>
+</div>
+
+<!-- 4.2 : ORDRE EN PLEIN SET : quoi corriger ? -->
+<div class="confirm-overlay" id="ordQOverlay">
+  <div class="confirm-box">
+    <h3>Le set est commencé</h3>
+    <p>Qu'est-ce que tu veux corriger ?</p>
+    <button class="cbtn confirmBlue" id="ordQNow" style="width:100%;height:64px;font-size:17px;margin-bottom:10px;">Positions actuelles<br><small style="font-weight:600;opacity:.8">où sont les filles en ce moment · le passé ne change pas</small></button>
+    <button class="cbtn cancel" id="ordQStart" style="width:100%;height:64px;font-size:17px;margin-bottom:10px;">Ordre de départ<br><small style="font-weight:600;opacity:.8">refait tout le set depuis le 1er point</small></button>
+    <button class="cbtn cancel" id="ordQCancel" style="width:100%;height:48px;">Annuler</button>
   </div>
 </div>
 
@@ -839,14 +854,14 @@ var ADV_NONE = 'Adversaire non nommé';
 var autoScoreEnabled = true;
 
 function save() {
-  try { localStorage.setItem('vb41', JSON.stringify(DB)); } catch(e){}
+  try { localStorage.setItem('vb42', JSON.stringify(DB)); } catch(e){}
   if (window.live) live.tick();
 }
 
 function load() {
   try {
-    // 4.1 : ses propres données (vb41). Au premier lancement, on part d'une copie de celles de la 4.0 officielle.
-    var raw = localStorage.getItem('vb41') || localStorage.getItem('vb40');
+    // 4.2 essai : ses propres données (vb42). Au premier lancement, on part d'une copie de celles de la 4.1 officielle.
+    var raw = localStorage.getItem('vb42') || localStorage.getItem('vb41') || localStorage.getItem('vb40');
     if (!raw) return;
     var d = JSON.parse(raw);
     if (d && d.tournaments && d.tournaments.length) {
@@ -926,7 +941,7 @@ function snap() {
   // nous/adv inclus : un Ajouter PTS/SRV/ERR touche aussi le score (voir plus bas),
   // donc Annuler doit pouvoir remettre le score comme il était, pas juste la stat.
   if (!s.log) s.log = [];
-  s.hist.push(JSON.stringify({stats:s.stats, nous:s.nous, adv:s.adv, logLen:s.log.length, confirmed:!!s.confirmed, lineup:s.lineup||null, serve:s.serve||null, libero:(s.libero===undefined?'__u':s.libero), liberoOut:!!s.liberoOut, liberoFor:s.liberoFor||null, srvTurn:s.srvTurn||null}));
+  s.hist.push(JSON.stringify({stats:s.stats, nous:s.nous, adv:s.adv, logLen:s.log.length, confirmed:!!s.confirmed, lineup:s.lineup||null, serve:s.serve||null, libero:(s.libero===undefined?'__u':s.libero), liberoOut:!!s.liberoOut, liberoFor:s.liberoFor||null, libFix:s.libFix||null, roles:JSON.parse(JSON.stringify(s.roles||{})), srvTurn:s.srvTurn||null}));
   if (s.hist.length > 40) s.hist.shift();
 }
 
@@ -1023,20 +1038,42 @@ function ensureLineup(s, m) {
   return s.lineup;
 }
 // Index (0..5) où la libero joue en ce moment, ou -1
+// 4.2 : si on a glissé la libero sur une joueuse (s.libFix), elle remplace cette joueuse-là
+// et la suit dans les rotations ; quand elle passe à l'avant, la libero prend la joueuse
+// opposée (3 positions plus loin), sinon une centrale en arrière. Sans choix : les centrales (rôle C).
 function liberoTargets(s) {
-  var list = (s.lineup || []).filter(function(n){ return n && roleOf(s, n) === 'C'; });
-  (s.liberoFor || []).forEach(function(n){ if (list.indexOf(n) < 0) list.push(n); });
-  return list;
+  var lu = s.lineup || [], i = s.libFix ? lu.indexOf(s.libFix) : -1;
+  var list2 = lu.filter(function(n){ return n && roleOf(s, n) === 'C'; });
+  if (i >= 0) {                                       // la joueuse choisie, son opposée, puis les centrales
+    var list = [s.libFix], o = lu[(i + 3) % 6];
+    if (o && roleOf(s, o) !== 'P' && list.indexOf(o) < 0) list.push(o);
+    list2.forEach(function(n){ if (list.indexOf(n) < 0) list.push(n); });
+    return list;
+  }
+  (s.liberoFor || []).forEach(function(n){ if (list2.indexOf(n) < 0) list2.push(n); });
+  return list2;
 }
 function liberoSlot(s) {
   var targets = liberoTargets(s);
   if (!s.libero || !targets.length) return -1;
   var back = [4, 5]; if (s.serve !== 'N') back.push(0);
-  for (var k = 0; k < back.length; k++) {
-    var n = s.lineup[back[k]];
-    if (n && targets.indexOf(n) >= 0) return back[k];
+  for (var t = 0; t < targets.length; t++) {          // l'ordre des cibles compte : la joueuse choisie d'abord
+    var i = s.lineup.indexOf(targets[t]);
+    if (i >= 0 && back.indexOf(i) >= 0) return i;
   }
   return -1;
+}
+// 4.2 : une remplaçante qui entre pour une centrale devient centrale pour le reste du set ;
+// si la libero suivait la joueuse qui sort, elle suit maintenant celle qui entre.
+function subIn(s, out, inn) {
+  if (!out || !inn || out === inn) return;
+  var ri = roleOf(s, inn);
+  if (roleOf(s, out) === 'C' && ri !== 'P' && ri !== 'L' && ri !== 'C') {
+    s.roleWas = s.roleWas || {}; if (!(inn in s.roleWas)) s.roleWas[inn] = ri;   // pour le set suivant
+    s.roles[inn] = 'C';
+  }
+  if (s.libFix === out) s.libFix = inn;
+  if (s.liberoFor) s.liberoFor = s.liberoFor.map(function(x){ return x === out ? inn : x; });
 }
 function setHasRallies(s) { return (s.log || []).some(function(ev){ return ev.e === 'st' || ev.e === 'p' || ev.e === 'svt'; }); }
 function lineupChanged(s) { if (!setHasRallies(s)) s.lineupStart = s.lineup.slice(); }
@@ -1196,18 +1233,35 @@ function renderPlayers() {
 // ═══ 4.1 : ORDRE DE DÉPART ═══
 // On touche les 6 joueuses dans l'ordre de la feuille de match. Si le set est déjà
 // commencé, on refait tout le set avec le bon ordre : serveuses, services, rotations.
-var _order = [];
+var _order = [], _orderNow = false;
 function orderCandidates() { var s = S(), m = M(); return activeNames(s, m).filter(function(n){ return roleOf(s, n) !== 'L'; }); }
+// 4.2 : en plein set, on demande d'abord : positions actuelles ou ordre de départ
 function openOrder() {
   var s = S(), m = M(); ensureLineup(s, m);
-  _order = [];
-  document.getElementById('orderTitle').textContent = 'Ordre de départ · Set ' + m.curSet;
+  if (!setHasRallies(s)) { openOrderMode(false); return; }
+  document.getElementById('ordQOverlay').classList.add('show');
+}
+function closeOrdQ() { document.getElementById('ordQOverlay').classList.remove('show'); }
+document.getElementById('ordQNow').onclick = function(){ closeOrdQ(); openOrderMode(true); };
+document.getElementById('ordQStart').onclick = function(){ closeOrdQ(); openOrderMode(false); };
+document.getElementById('ordQCancel').onclick = closeOrdQ;
+function openOrderMode(now) {
+  var s = S(), m = M(); ensureLineup(s, m);
+  _order = []; _orderNow = now;
+  document.getElementById('orderTitle').textContent = (now ? 'Positions actuelles · Set ' : 'Ordre de départ · Set ') + m.curSet;
   var nr = buildRallies(s).length;
-  document.getElementById('orderWarn').textContent = setHasRallies(s) ? 'Set commencé : les ' + nr + ' échanges déjà joués seront recalculés avec ce nouvel ordre.' : '';
-  document.getElementById('orderLast').style.display = lastMatchStart() ? '' : 'none';
+  document.getElementById('orderWarn').textContent = now ? 'Touche les 6 filles selon leur position sur le terrain en ce moment (la centrale, pas la libero). Le pointage et les échanges déjà joués ne changent pas.' :
+    (setHasRallies(s) ? 'Set commencé : les ' + nr + ' échanges déjà joués seront recalculés avec ce nouvel ordre.' : '');
+  document.getElementById('orderLast').style.display = (!now && lastMatchStart()) ? '' : 'none';
+  document.getElementById('orderBase').style.display = now ? 'none' : '';
+  document.getElementById('orderCur').style.display = now ? '' : 'none';
+  document.getElementById('orderHelp').style.display = now ? 'none' : '';
   renderOrder();
   document.getElementById('orderOverlay').classList.add('show');
 }
+document.getElementById('orderCur').onclick = function(){
+  var c = orderCandidates(); _order = (S().lineup || []).filter(function(n){ return n && c.indexOf(n) >= 0; }).slice(0, 6); renderOrder();
+};
 function lastMatchStart() {
   var t = T(), m = M(), i = t.matches.indexOf(m);
   for (var k = i - 1; k >= 0; k--) { var x = t.matches[k].sets[1]; if (x && x.lineupStart && setHasRallies(x)) return x.lineupStart.slice(); }
@@ -1216,7 +1270,7 @@ function lastMatchStart() {
 function renderOrder() {
   var h = '';
   // disposé comme sur le terrain : 4 3 2 en avant, 5 6 1 en arrière (le 1 en bas à droite)
-  [3,2,1,4,5,0].forEach(function(i){ h += '<div class="' + (i === _order.length ? 'next' : '') + '"><small>' + (i+1) + (i === 0 ? ' · service' : '') + '</small>' + (_order[i] || '') + '</div>'; });
+  [3,2,1,4,5,0].forEach(function(i){ h += '<div class="' + (i === _order.length ? 'next' : '') + '"><small>' + (i+1) + (i === 0 ? (_orderNow ? '' : ' · service') : '') + '</small>' + (_order[i] || '') + '</div>'; });
   document.getElementById('orderSlots').innerHTML = h;
   document.getElementById('orderNames').innerHTML = orderCandidates().map(function(n){
     return '<button class="' + (_order.indexOf(n) >= 0 ? 'used' : '') + '" data-o="' + n + '">' + n + '</button>'; }).join('');
@@ -1240,7 +1294,7 @@ document.getElementById('orderLast').onclick = function(){
 document.getElementById('orderCancel').onclick = function(){ document.getElementById('orderOverlay').classList.remove('show'); };
 document.getElementById('orderOk').onclick = function(){
   if (_order.length !== 6) return;
-  applyOrder(S(), _order.slice());
+  if (_orderNow) applyNow(S(), _order.slice()); else applyOrder(S(), _order.slice());
   document.getElementById('orderOverlay').classList.remove('show');
   renderPlayers(); renderServe(); renderScore(); save();
 };
@@ -1258,6 +1312,18 @@ function applyOrder(s, start) {
   }
   var n = recomputeSet(s, start);
   toast('Ordre corrigé · ' + n + ' échanges recalculés');
+}
+// 4.2 : on replace les filles là où elles sont maintenant. Le passé ne bouge pas ;
+// la libero revient sur la centrale en arrière (ancien choix oublié).
+function applyNow(s, pos) {
+  snap();
+  var old = (s.lineup || []).slice();
+  var outs = old.filter(function(n){ return n && pos.indexOf(n) < 0; }),   // sorties / entrées : la nouvelle prend le rôle
+      ins = pos.filter(function(n){ return old.indexOf(n) < 0; });
+  outs.forEach(function(n, k){ if (ins[k]) subIn(s, n, ins[k]); });
+  s.lineup = pos.slice(); s.libFix = null; s.liberoFor = []; s.srvTurn = null;
+  logEv({e:'lu', lu:s.lineup.slice(), libero:s.libero, liberoFor:[], libFix:'', reset:true});
+  toast('Positions replacées · ' + (pos[0] || '?') + ' en 1');
 }
 function isClosing(ev) { return (ev.e === 'st' && ev.sc) || ev.e === 'p'; }
 function rotK(a, k) { k = ((k % 6) + 6) % 6; return a.slice(k).concat(a.slice(0, k)); }
@@ -1277,6 +1343,7 @@ function recomputeSet(s, start) {
   log.forEach(function(ev){
     if (ev.e === 'svt' && ev.auto) return;                    // refait plus bas
     if (ev.e === 'sv') { serve = ev.side; out.push(ev); return; }
+    if (ev.e === 'lu' && ev.lu && ev.reset) { cur = ev.lu.slice(); oldCur = ev.lu.slice(); out.push(ev); return; }   // 4.2 : positions actuelles
     if (ev.e === 'lu' && ev.lu) {                              // changement fait à la main : on le refait sur le bon ordre
       var after = ev.lu, k = rotOf(oldCur, after);
       if (k >= 0) cur = rotK(cur, k);
@@ -1384,7 +1451,7 @@ function doSwap(src, t) {
       if ([1, 2, 3].indexOf(tSlot) >= 0) { toast('La libero ne peut pas jouer à l\'avant'); return; }
       if (tSlot === 0 && s.serve === 'N') { toast('La libero ne remplace pas la serveuse'); return; }
       if (!lu[tSlot]) return;
-      snap(); s.libero = src; s.liberoOut = false; s.liberoFor = (s.liberoFor || []).filter(function(x){ return x !== lu[tSlot]; }).concat([lu[tSlot]]); msg = src + ' remplace ' + lu[tSlot];
+      snap(); s.libero = src; s.liberoOut = false; s.liberoFor = []; s.libFix = lu[tSlot]; msg = src + ' remplace ' + lu[tSlot];
     } else return;
   } else {
     var srcSlot = lu.indexOf(src);
@@ -1394,23 +1461,28 @@ function doSwap(src, t) {
         // on glisse quelqu'un sur la libero : la libero sort
         if (lu[tSlot] !== src) {
           if (srcSlot >= 0) { var x = lu[tSlot]; lu[tSlot] = src; lu[srcSlot] = x; }
-          else lu[tSlot] = src;
+          else { subIn(s, lu[tSlot], src); lu[tSlot] = src; }
         }
         s.libero = null; s.liberoOut = true; msg = 'Libero au banc';
       } else if (srcSlot >= 0) { var tmp = lu[tSlot]; lu[tSlot] = src; lu[srcSlot] = tmp; }
-      else { msg = src + ' entre, ' + (lu[tSlot] || '') + ' au banc'; lu[tSlot] = src; }
+      else { msg = src + ' entre, ' + (lu[tSlot] || '') + ' au banc'; subIn(s, lu[tSlot], src); lu[tSlot] = src; }
     } else if (tBench) {
-      if (srcSlot < 0) return;
       if (roleOf(s, tBench) === 'L') return;
-      snap();
       var bs = lu.indexOf(tBench);
-      if (bs >= 0) { lu[bs] = src; lu[srcSlot] = tBench; }   // centrale remplacée par la libero
-      else { lu[srcSlot] = tBench; msg = tBench + ' entre, ' + src + ' au banc'; }
+      if (srcSlot < 0) {
+        // 4.2 : remplaçante glissée sur la joueuse remplacée par la libero (blessure) : elle prend sa place
+        if (bs < 0) return;
+        snap(); subIn(s, tBench, src); lu[bs] = src; msg = src + ' entre, ' + tBench + ' au banc';
+      } else {
+        snap();
+        if (bs >= 0) { lu[bs] = src; lu[srcSlot] = tBench; }   // centrale remplacée par la libero
+        else { subIn(s, src, tBench); lu[srcSlot] = tBench; msg = tBench + ' entre, ' + src + ' au banc'; }
+      }
     } else return;
     s.lineup = lu;
   }
   lineupChanged(s);
-  logEv({e:'lu', lu:s.lineup.slice(), libero:s.libero, liberoFor:(s.liberoFor||[]).slice()});
+  logEv({e:'lu', lu:s.lineup.slice(), libero:s.libero, liberoFor:(s.liberoFor||[]).slice(), libFix:s.libFix||''});
   renderPlayers(); save();
   toast(msg);
 }
@@ -1527,7 +1599,7 @@ function setCorr(on) {
   corrMode = on;
   document.body.classList.toggle('corr', on);
   haptic();
-  if (on) toast('Mode correction'); else toast('Retour au mode normal');
+  if (on) toast('Correction : le score change sans rotation ni service'); else toast('Retour au mode normal');
 }
 // Appui long sur un score = entrer en mode correction
 var corrTimer = null;
@@ -1543,6 +1615,7 @@ var corrTimer = null;
   el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 });
 document.getElementById('corrExit').onclick = function(){ setCorr(false); };
+document.getElementById('corrDot').onclick = function(){ if (!corrMode) setCorr(true); };
 document.getElementById('srvNous').onclick = function(){ setServe('N'); };
 document.getElementById('srvEux').onclick  = function(){ setServe('A'); };
 
@@ -1596,6 +1669,19 @@ function buildRallies(s) {
   return R;
 }
 
+// 4.2 : corrections de score faites dans un set (pour suivre la marqueuse), par équipe
+function corrCount(s) {
+  var o = {N:{p:0, m:0}, A:{p:0, m:0}, tot:0};
+  (s.log || []).forEach(function(ev){
+    if (ev.e !== 'c' || !o[ev.side]) return;
+    if (ev.d > 0) o[ev.side].p += ev.d; else o[ev.side].m -= ev.d;
+    o.tot += Math.abs(ev.d);
+  });
+  return o;
+}
+function corrLine(c) {
+  return 'NOUS +' + c.N.p + ' −' + c.N.m + ' · ADV +' + c.A.p + ' −' + c.A.m;
+}
 function rallyStats(R) {
   var o = {bestFor:0, bestAgainst:0, brkW:0, brkT:0, soW:0, soT:0, ea:0, pa:0, q:0};
   var cf = 0, ca = 0;
@@ -1641,7 +1727,8 @@ function renderCurve() {
     '<div class="kpi"><b>'+pc(st.soW,st.soT)+'</b><span>side-out ('+st.soW+'/'+st.soT+')</span></div>'+
     '<div class="kpi"><b>'+pc(st.brkW,st.brkT)+'</b><span>break, notre service ('+st.brkW+'/'+st.brkT+')</span></div>'+
     '<div class="kpi"><b>'+st.ea+'</b><span>erreurs adverses</span></div>'+
-    '<div class="kpi"><b>'+st.pa+'</b><span>points gagnés par eux</span></div>';
+    '<div class="kpi"><b>'+st.pa+'</b><span>points gagnés par eux</span></div>'+
+    (function(){ var c = corrCount(s); return '<div class="kpi" style="grid-column:1/-1"><b>'+c.tot+'</b><span>corrections de score'+(c.tot ? ' ('+corrLine(c)+')' : '')+'</span></div>'; })();
   var last = R.slice(-10);
   document.getElementById('curveLast').innerHTML = last.map(function(r){
     var who = r.n ? r.n + ' ' : '';
@@ -1747,7 +1834,9 @@ document.getElementById('plusNew').onclick = function(){
   closePlus();
   confirmThen(function(){
     var m = M(), k = nextSetNo(m), prev = m.sets[m.curSet];
-    if (!m.sets[k]) m.sets[k] = freshSet(m.names, prev.roles);
+    var baseRoles = JSON.parse(JSON.stringify(prev.roles || {}));
+    Object.keys(prev.roleWas || {}).forEach(function(n){ baseRoles[n] = prev.roleWas[n]; });   // 4.2 : rôle d'avant la blessure
+    if (!m.sets[k]) m.sets[k] = freshSet(m.names, baseRoles);
     m.sets[k].added = true;
     m.names.forEach(function(n){ if (prev.absent && prev.absent[n]) m.sets[k].absent[n] = true; });
     m.ended = false; m.curSet = k;
@@ -1868,7 +1957,7 @@ document.getElementById('btnUndo').onclick = function() {
   if (prev.logFull) s.log = prev.logFull;
   else if (prev.logLen !== undefined && s.log) s.log.length = prev.logLen;
   if (prev.confirmed !== undefined) s.confirmed = prev.confirmed;
-  if (prev.lineup !== undefined) { s.lineup = prev.lineup; s.serve = prev.serve; if (prev.libero === '__u') delete s.libero; else s.libero = prev.libero; s.liberoOut = !!prev.liberoOut; s.liberoFor = prev.liberoFor; s.srvTurn = prev.srvTurn || null; renderPlayers(); renderServe(); }
+  if (prev.lineup !== undefined) { s.lineup = prev.lineup; s.serve = prev.serve; if (prev.libero === '__u') delete s.libero; else s.libero = prev.libero; s.liberoOut = !!prev.liberoOut; s.liberoFor = prev.liberoFor; s.libFix = prev.libFix || null; if (prev.roles) s.roles = prev.roles; s.srvTurn = prev.srvTurn || null; renderPlayers(); renderServe(); }
   activeNames().forEach(function(n) {
     var sid = safeId(n);
     var st = s.stats[n] || freshStats();
@@ -2604,7 +2693,10 @@ function buildTournamentPreviewText() {
     SETS(m).forEach(function(si){
       var ss = m.sets[si];
       if (!ss.nous && !ss.adv) return;   // set pas joué : on ne l'affiche pas
-      txt += buildSetBlock(si, m) + '\n';
+      txt += buildSetBlock(si, m);
+      var cc = corrCount(ss);
+      if (cc.tot) txt += 'Score corrigé : ' + corrLine(cc) + '\n';
+      txt += '\n';
     });
     if (m.notes) txt += '\nNotes : ' + m.notes + '\n';
     txt += '\n';
@@ -2612,6 +2704,9 @@ function buildTournamentPreviewText() {
 
   txt += 'Srv=Service manqué · Ast=Assist · Err=Erreur · Pts=Point · R+/R−=Réception · ErT=Srv+Err\n\n';
   txt += tournamentRankingBlock();
+  var ct = 0, cs = 0;
+  t.matches.forEach(function(m){ SETS(m).forEach(function(si){ var c = corrCount(m.sets[si]); if (c.tot) { ct += c.tot; cs++; } }); });
+  if (ct) txt += '\nCorrections de score dans le tournoi : ' + ct + ' (dans ' + cs + ' set' + (cs > 1 ? 's' : '') + ')\n';
   return txt;
 }
 
