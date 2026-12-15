@@ -444,7 +444,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 3</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 4</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -2566,13 +2566,17 @@ function horRender(all) {
   var d = pick.d;
   document.getElementById('horTitle').textContent = '🗓 ' + (pick.today ? 'Aujourd\'hui' : 'Prochain tournoi : ' + pick.date);
   hint.textContent = [d.tournoi, d.lieu].filter(Boolean).join(' · ');
+  var nrm = function(x){ return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); };
   d.matchs.forEach(function(m){
+    var a = nrm(m.adv);
+    var deja = pick.today && T().matches.some(function(x){ var b = nrm(x.adverse); return b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); });
     var row = document.createElement('div');
-    row.style.cssText = 'background:#0d0d14;border:1px solid #252535;border-radius:12px;padding:10px 12px;';
+    row.style.cssText = 'background:#0d0d14;border:1px solid #252535;border-radius:12px;padding:10px 12px;' + (deja ? 'opacity:.45;' : '');
     row.innerHTML = '<div style="color:#fff;font-size:17px;font-weight:800">' + horFmt(m.h) + (m.terrain ? ' · terrain ' + m.terrain : '') + '</div>' +
       '<div style="color:#d0d0e0;font-size:16px;margin:2px 0 8px">' + m.adv + '</div>' +
       '<div style="display:flex;gap:8px"><button class="mbtn" data-a="copy" style="flex:1;background:#2a2a3e;color:#fff;border:1px solid #4a4a6a;height:46px">📋 Copier</button>' +
-      (pick.today ? '<button class="mbtn copy" data-a="new" style="flex:1;height:46px">+ Créer ce match</button>' : '') + '</div>';
+      (pick.today && !deja ? '<button class="mbtn copy" data-a="new" style="flex:1;height:46px">+ Créer ce match</button>' : '') +
+      (deja ? '<span style="flex:1;align-self:center;text-align:center;color:#9090a8;font-weight:700">✓ déjà créé</span>' : '') + '</div>';
     row.querySelector('[data-a="copy"]').onclick = function(){ horCopy(m.adv); };
     var nb = row.querySelector('[data-a="new"]');
     if (nb) nb.onclick = function(){ confirmAsk('Créer le match ?', horFmt(m.h) + ' contre ' + m.adv, function(){ horCreate(m); }); };

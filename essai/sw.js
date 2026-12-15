@@ -3,7 +3,7 @@
 // téléphone (localStorage, clé vb42), séparées de celles de la version principale.
 //
 // Pour publier une nouvelle version d'essai : changer le numéro ci-dessous.
-var CACHE = 'vball-essai-v4.3-4';
+var CACHE = 'vball-essai-v4.3-5';
 var FILES = [
   './',
   './index.html',

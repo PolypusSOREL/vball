@@ -78,8 +78,22 @@ function loadHor() {
   fetch('../../horaire.json?x=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : null; })
     .then(function(j){ HOR = (j && j[today()]) || null; render(); }).catch(function(){});
 }
+// 4.3 : l'état de chaque match de l'horaire vient d'abord des matchs réellement notés dans VBall
+// (même adversaire) ; sans diffusion, on se fie à l'heure.
+function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }
+function horState(m) {
+  var d = data && data.on ? data : null; if (!d) return null;
+  var a = norm(m.adv);
+  var x = (d.matchs || []).filter(function(y){ var b = norm(y.adv); return b && a && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); }).pop();
+  if (!x) return null;
+  var fini = !!(x.sets && x.sets.length && x.sets.every(function(z){ return z.fini; }));
+  return { fini: fini, cur: !!x.cur && !fini, g: x.g, p: x.p };
+}
 function nextMatch() {
   if (!HOR || !HOR.matchs) return null;
+  if (data && data.on && (data.matchs || []).length) {
+    return HOR.matchs.filter(function(m){ var st = horState(m); return !st || (!st.fini && !st.cur); })[0] || null;
+  }
   var now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   return HOR.matchs.filter(function(m){ return hmin(m.h) > nm - 5; })[0] || null;
 }
@@ -87,9 +101,14 @@ function horBlock() {
   if (!HOR || !HOR.matchs || !HOR.matchs.length) return '';
   var nx = nextMatch(), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   var h = '<h3>Horaire du jour' + (HOR.lieu ? ' · ' + esc(HOR.lieu) : '') + '</h3><div class="hor">';
+  var live = !!(data && data.on && (data.matchs || []).length);
   HOR.matchs.forEach(function(m){
-    var c = (m === nx) ? 'nx' : (hmin(m.h) + 50 < nm ? 'past' : '');
-    h += '<div class="' + c + '"><span>' + hfmt(m.h) + '</span><span>' + (m.terrain ? 'terrain ' + esc(m.terrain) : '') + '</span><span>' + esc(m.adv) + '</span></div>';
+    var st = horState(m), c, tag = '';
+    if (st && st.cur) { c = 'nx'; tag = ' · en cours'; }
+    else if (st && st.fini) { c = 'past'; tag = ' · ' + (st.g > st.p ? 'V ' : (st.g < st.p ? 'D ' : '')) + st.g + '-' + st.p; }
+    else if (live) c = (m === nx && !HOR.matchs.some(function(q){ var s2 = horState(q); return s2 && s2.cur; })) ? 'nx' : '';
+    else c = (m === nx) ? 'nx' : (hmin(m.h) + 50 < nm ? 'past' : '');
+    h += '<div class="' + c + '"><span>' + hfmt(m.h) + '</span><span>' + (m.terrain ? 'terrain ' + esc(m.terrain) : '') + '</span><span>' + esc(m.adv) + tag + '</span></div>';
   });
   return h + '</div>';
 }
