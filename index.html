@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<title>VBall 4.2</title>
+<title>VBall 4.2.1</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -435,11 +435,14 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 </style>
 </head>
 <body>
+<div id="saveAlarm" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#d00000;color:#fff;font-weight:800;font-size:16px;padding:12px 14px;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.6)">
+  <span style="flex:1">⚠ SAUVEGARDE IMPOSSIBLE : mémoire pleine. Ne ferme pas l'appli. Fais Exporter, sauvegarde JSON, maintenant.</span>
+</div>
 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.2</span>
+    <span class="logo">VBALL 4.2.1</span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -581,7 +584,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <div class="overlay full" id="exportOverlay">
   <div class="modal">
     <div class="full-head">
-      <div class="modal-title">📤 Exporter</div>
+      <div class="modal-title">📤 Exporter <small id="memUse" style="font-size:12px;font-weight:600;opacity:.75"></small></div>
       <button class="hbtn" id="btnExportClose">Fermer</button>
     </div>
     <div style="overflow-y:auto; flex:1;">
@@ -854,9 +857,43 @@ var ADV_NONE = 'Adversaire non nommé';
 // pour ne jamais laisser le score "décroché" sans que l'entraîneur s'en aperçoive.
 var autoScoreEnabled = true;
 
+// 4.2.1 : sauvegarde compacte et JAMAIS silencieuse.
+// L'historique du bouton Annuler (s.hist) n'est sauvegardé que pour le set en cours.
+// Avant, 40 copies complètes par set étaient gardées pour TOUS les sets (85% de la place) :
+// la mémoire du téléphone débordait et la sauvegarde échouait sans aucun avertissement.
+var STORE_KEY = 'vb41';
+function dbJSON(keepHist) {
+  var cur = keepHist ? S() : null;
+  return JSON.stringify(DB, function(k, v){ return (k === 'hist' && this !== cur) ? undefined : v; });
+}
+var _saveFailed = false;
 function save() {
-  try { localStorage.setItem('vb41', JSON.stringify(DB)); } catch(e){}
+  var txt = dbJSON(true), ok = false;
+  try { localStorage.setItem(STORE_KEY, txt); ok = true; } catch(e) {}
+  if (!ok) { compactOtherKeys(true); try { localStorage.setItem(STORE_KEY, txt); ok = true; } catch(e2) {} }
+  if (!ok) { try { localStorage.setItem(STORE_KEY, dbJSON(false)); ok = true; } catch(e3) {} }
+  saveAlarm(!ok);
   if (window.live) live.tick();
+}
+// Les copies des autres versions (même site) prennent de la place : on retire leur historique Annuler.
+// hard (mémoire pleine) : on retire aussi la vieille copie de la 4.0, déjà fusionnée dans la 4.1.
+function compactOtherKeys(hard) {
+  ['vb40', 'vb42'].forEach(function(k){
+    try {
+      var r = localStorage.getItem(k); if (!r) return;
+      if (hard && k === 'vb40' && localStorage.getItem('vb41_fusion') && localStorage.getItem('vb41')) { localStorage.removeItem(k); return; }
+      var d = JSON.parse(r);
+      localStorage.setItem(k, JSON.stringify(d, function(kk, v){ return kk === 'hist' ? undefined : v; }));
+    } catch(e) {}
+  });
+}
+function saveAlarm(on) {
+  _saveFailed = on;
+  var b = document.getElementById('saveAlarm'); if (b) b.style.display = on ? 'flex' : 'none';
+}
+function storageKo() {
+  var n = 0; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch(e) {}
+  return Math.round(n * 2 / 1024);
 }
 
 function load() {
@@ -2987,7 +3024,7 @@ function buildTournamentCSV() {
 
 // Bouton export du match courant
 document.getElementById('btnExport').onclick = function() {
-  document.getElementById('exportOverlay').classList.add('show');
+  (document.getElementById('memUse').textContent = 'mémoire : ' + storageKo() + ' Ko sur environ 5 000'), document.getElementById('exportOverlay').classList.add('show');
 };
 document.getElementById('btnExportClose').onclick = function(){
   document.getElementById('exportOverlay').classList.remove('show');
@@ -3054,7 +3091,7 @@ document.getElementById('btnExportTourn').onclick = function() {
 // ═══════════════════════════════════════════
 
 document.getElementById('btnBackup').onclick = function() {
-  var data = JSON.stringify(DB, null, 2);
+  var data = JSON.stringify(JSON.parse(dbJSON(false)), null, 2);
   var blob = new Blob([data], {type:'application/json'});
   var url = URL.createObjectURL(blob);
   var fname = 'vball_backup_' + new Date().toISOString().slice(0,10) + '.json';
@@ -3082,6 +3119,7 @@ document.getElementById('restoreFile').addEventListener('change', function(e){
         // Note: load lit depuis localStorage, ici on doit réappliquer manuellement
         DB = d;
         save();
+        if (_saveFailed) { toast('Mémoire pleine : restauration impossible'); return; }
         // Réappliquer intégrité
         location.reload();
       });
@@ -3127,7 +3165,7 @@ document.getElementById('btnExpCsv2').onclick = function() {
   toast('CSV de tous les tournois prêt');
 };
 document.getElementById('btnExpJson').onclick = function() {
-  var blob = new Blob([JSON.stringify(DB, null, 2)], {type:'application/json'});
+  var blob = new Blob([JSON.stringify(JSON.parse(dbJSON(false)), null, 2)], {type:'application/json'});
   var fname = 'vball_backup_' + new Date().toISOString().slice(0,10) + '.json';
   shareOrDownload(blob, fname);
   toast('Sauvegarde JSON prête');
@@ -3142,6 +3180,8 @@ document.getElementById('btnImportJson').onclick = function() {
 // ═══════════════════════════════════════════
 
 load();
+compactOtherKeys(false);   // 4.2.1 : libère la place prise par l'historique Annuler des autres versions
+save();                    // réécrit nos données en format compact (et alerte si ça échoue)
 renderAll();
 
 
