@@ -444,7 +444,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 2</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 3</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -727,6 +727,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
     <div class="live-link" id="liveLink">—</div>
     <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
       <button class="mbtn copy" id="liveToggle">📡 Démarrer la diffusion</button>
+      <button class="mbtn" id="liveView" style="background:#10213a;color:#d8e6ff;border:1px solid #6ba5ff;">👀 Voir la page des parents</button>
       <button class="mbtn close" id="liveShare">🔗 Envoyer le lien aux parents</button>
       <button class="mbtn close" id="liveClose">Fermer</button>
     </div>
@@ -3672,6 +3673,8 @@ document.getElementById('liveToggle').onclick = function(){
   if (!live.ready()) { toast('Diffusion pas encore configurée'); return; }
   live.setOn(!live.isOn()); haptic(); openLive();
 };
+// 4.3 : ouvrir la page des parents (dans Safari), pour voir exactement ce qu'ils voient
+document.getElementById('liveView').onclick = function(){ window.open(live.link(), '_blank'); };
 document.getElementById('liveShare').onclick = function(){
   var u = live.link();
   if (navigator.share) { navigator.share({ title:'Score en direct · ' + LIVE_TEAM, url:u }).catch(function(){}); return; }
