@@ -132,12 +132,11 @@ function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function(
 function render() {
   var app = document.getElementById('app');
   if (!LIVE_DB || !code) { app.innerHTML = '<div class="msg">Lien incomplet.<br>Redemande le lien à l\'entraîneur.</div>'; return; }
-  if (!data) { app.innerHTML = (HOR ? nextLine() + horBlock() : '') + '<div class="msg">Aucun match diffusé pour l\'instant.<br>La page se mettra à jour toute seule.</div>'; return; }
-  if (!data.on) { app.innerHTML = (HOR ? nextLine() + horBlock() : '') + '<div class="msg">📡 Diffusion en pause.<br>La page se mettra à jour toute seule quand elle reprendra.</div>'; return; }
+  if (!data) { app.innerHTML = (HOR ? horBlock() : '') + '<div class="msg">Aucun match diffusé pour l\'instant.<br>La page se mettra à jour toute seule.</div>'; return; }
+  if (!data.on) { app.innerHTML = (HOR ? horBlock() : '') + '<div class="msg">📡 Diffusion en pause.<br>La page se mettra à jour toute seule quand elle reprendra.</div>'; return; }
   var d = data, h = '';
   var age = d.ts ? (Date.now() - d.ts) / 60000 : 0;
   if (age > 3 && setEnCours(d)) h += '<div class="net">📶 Le réseau du gymnase est déficient en ce moment. Le score se mettra à jour dès que la connexion reviendra.<br><small>Dernier score reçu il y a ' + Math.round(age) + ' min.</small></div>';
-  if (HOR && (matchFini(d) || !setEnCours(d))) h += nextLine();
   h += '<div class="top"><b>' + esc(d.equipe) + ' vs ' + esc(d.adv) + '</b><br>' + esc(d.tournoi) + ' · ' + esc(d.match) + '</div>';
   h += '<div class="board">';
   h += '<div><div class="tname nous">' + esc(d.equipe) + '</div><div class="num">' + (d.nous || 0) + '</div><div class="serve">' + (d.sert === 'N' ? '● au service' : '') + '</div></div>';
