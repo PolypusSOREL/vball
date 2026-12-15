@@ -876,12 +876,11 @@ function save() {
   if (window.live) live.tick();
 }
 // Les copies des autres versions (même site) prennent de la place : on retire leur historique Annuler.
-// hard (mémoire pleine) : on retire aussi la vieille copie de la 4.0, déjà fusionnée dans la 4.1.
+// On ne supprime JAMAIS une copie : vb30 (3.x) contient des tournois qui ne sont nulle part ailleurs.
 function compactOtherKeys(hard) {
-  ['vb40'].forEach(function(k){
+  ['vb30', 'vb40', 'vb41'].forEach(function(k){
     try {
       var r = localStorage.getItem(k); if (!r) return;
-      if (hard && k === 'vb40' && localStorage.getItem('vb41_fusion') && localStorage.getItem('vb41')) { localStorage.removeItem(k); return; }
       var d = JSON.parse(r);
       localStorage.setItem(k, JSON.stringify(d, function(kk, v){ return kk === 'hist' ? undefined : v; }));
     } catch(e) {}
@@ -890,6 +889,10 @@ function compactOtherKeys(hard) {
 function saveAlarm(on) {
   _saveFailed = on;
   var b = document.getElementById('saveAlarm'); if (b) b.style.display = on ? 'flex' : 'none';
+}
+function storageDetail() {
+  var o = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i), n = (localStorage.getItem(k) || '').length; if (n > 20000) o.push(k + ' ' + Math.round(n * 2 / 1024)); } } catch(e) {}
+  return o.join(', ');
 }
 function storageKo() {
   var n = 0; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch(e) {}
@@ -3009,7 +3012,7 @@ function buildTournamentCSV() {
 
 // Bouton export du match courant
 document.getElementById('btnExport').onclick = function() {
-  (document.getElementById('memUse').textContent = 'mémoire : ' + storageKo() + ' Ko sur environ 5 000'), document.getElementById('exportOverlay').classList.add('show');
+  (document.getElementById('memUse').textContent = 'mémoire : ' + storageKo() + ' Ko sur environ 5 000 (' + storageDetail() + ')'), document.getElementById('exportOverlay').classList.add('show');
 };
 document.getElementById('btnExportClose').onclick = function(){
   document.getElementById('exportOverlay').classList.remove('show');
