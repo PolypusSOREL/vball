@@ -3,7 +3,7 @@
 // téléphone (localStorage, clé vb42), séparées de celles de la version principale.
 //
 // Pour publier une nouvelle version d'essai : changer le numéro ci-dessous.
-var CACHE = 'vball-essai-v4.2.1-2';
+var CACHE = 'vball-essai-v4.3-1';
 var FILES = [
   './',
   './index.html',
@@ -34,6 +34,7 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
+  if (/horaire\.json$/.test(url.pathname)) return;   // 4.3 : l'horaire toujours frais (VBall en garde une copie elle-même)
   e.respondWith(
     caches.open(CACHE).then(function (c) {
       return c.match(e.request, { ignoreSearch: true }).then(function (hit) {

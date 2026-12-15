@@ -1,0 +1,23 @@
+{
+  "_info": "Horaire des matchs de Fernand-Lefebvre (RSEQ J F D3), publié par Claude à partir de diffusion.rseq.ca. Une entrée par date (AAAA-MM-JJ). S'il n'y a pas d'entrée pour la journée, VBall et la page des parents fonctionnent comme avant.",
+  "2026-12-15": {
+    "tournoi": "ESSAI : copie de l'horaire du 13 décembre",
+    "lieu": "É.S. Fernand-Lefebvre",
+    "matchs": [
+      { "h": "9:00", "terrain": "4", "adv": "Coll. St-Paul" },
+      { "h": "11:00", "terrain": "4", "adv": "Coll. Mont-Sacré-Coeur" },
+      { "h": "12:30", "terrain": "4", "adv": "Mgr-Euclide-Théberge" },
+      { "h": "13:30", "terrain": "4", "adv": "Louis-Philippe-Paré" }
+    ]
+  },
+  "2026-12-16": {
+    "tournoi": "ESSAI : copie de l'horaire du 13 décembre",
+    "lieu": "É.S. Fernand-Lefebvre",
+    "matchs": [
+      { "h": "9:00", "terrain": "4", "adv": "Coll. St-Paul" },
+      { "h": "11:00", "terrain": "4", "adv": "Coll. Mont-Sacré-Coeur" },
+      { "h": "12:30", "terrain": "4", "adv": "Mgr-Euclide-Théberge" },
+      { "h": "13:30", "terrain": "4", "adv": "Louis-Philippe-Paré" }
+    ]
+  }
+}

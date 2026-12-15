@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
+<title>Score en direct</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0b0b12; color: #f0f0f8; font-family: -apple-system, system-ui, sans-serif;
+  padding: max(8px, env(safe-area-inset-top)) 12px 16px; max-width: 520px; margin: 0 auto; }
+.top { font-size: 13px; color: #9090a8; text-align: center; line-height: 1.4; }
+.top b { color: #fff; font-size: 16px; }
+.board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 4px 0 0; text-align: center; }
+.tname { font-size: 14px; font-weight: 700; color: #b0b0c8; min-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tname.nous { color: #6ba5ff; }
+.num { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.serve { font-size: 12px; color: #f5c518; min-height: 15px; margin-top: 0; }
+.mid { font-size: 15px; color: #9090a8; padding: 0 8px; font-weight: 700; }
+.setlbl { text-align: center; font-size: 13px; color: #9090a8; margin: -15px 0 6px; }
+.ms { margin-bottom: 6px; }
+.mrow { display: grid; grid-template-columns: 1fr 26px 12px 26px 1fr; align-items: center; padding: 2px 4px 0; font-size: 15px; line-height: 1.2; }
+.mrow .l { text-align: right; padding-right: 6px; color: #8fbaff; font-weight: 700; }
+.mrow .r { padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrow b { text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.mrow i { text-align: center; color: #70708a; font-style: normal; }
+.msets { text-align: center; font-size: 12px; line-height: 1.2; color: #9090a8; padding-bottom: 3px; border-bottom: 1px solid #1e1e2e; font-variant-numeric: tabular-nums; }
+.msets .w { color: #00e070; } .msets .p { color: #ff7088; } .msets .c { color: #f5c518; }
+.mcur { background: #16161f; border: 1px solid #f5c51855; border-radius: 10px; margin-bottom: 2px; }
+.mcur .msets { border-bottom: none; }
+.sets { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+.chip { border: 1px solid #33334a; border-radius: 10px; padding: 6px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.chip.w { border-color: #00c060; color: #00e070; }
+.chip.l { border-color: #ff5070; color: #ff7088; }
+.chip.cur { border-color: #f5c518; color: #f5c518; }
+.last { background: #16161f; border: 1px solid #252535; border-radius: 16px; padding: 10px; text-align: center; margin-bottom: 10px; }
+.last .k { font-size: 12px; color: #9090a8; text-transform: uppercase; letter-spacing: .08em; }
+.last .v { font-size: 22px; font-weight: 800; margin-top: 4px; }
+.last.n .v { color: #6ba5ff; }
+.last.a .v { color: #ff7088; }
+h3 { font-size: 11px; color: #9090a8; text-transform: uppercase; letter-spacing: .08em; margin: 2px 0 2px; }
+.fil div { display: flex; justify-content: space-between; padding: 2px 4px; border-bottom: 1px solid #1e1e2e; font-size: 15px; }
+.fil .top1 { font-size: 18px; font-weight: 800; }
+.fil .n { color: #8fbaff; } .fil .a { color: #ff8ea0; }
+.fil span:last-child { font-variant-numeric: tabular-nums; color: #d0d0e0; }
+.tourn { text-align: center; font-size: 15px; color: #d0d0e0; margin-top: 16px; }
+.foot { text-align: center; font-size: 11px; color: #70708a; margin-top: 4px; }
+.msg { text-align: center; color: #9090a8; font-size: 17px; margin-top: 60px; line-height: 1.6; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #70708a; margin-right: 6px; vertical-align: middle; }
+.dot.ok { background: #00e070; } .dot.err { background: #ff5070; }
+/* 4.3 : réseau déficient, horaire, prochain match */
+.net { background: #2a1f00; border: 1px solid #f5c518; color: #ffe08a; border-radius: 12px; padding: 8px 10px; font-size: 14px; line-height: 1.35; text-align: center; margin: 4px 0 6px; }
+.next { background: #10213a; border: 1px solid #6ba5ff; color: #d8e6ff; border-radius: 12px; padding: 8px 10px; font-size: 15px; text-align: center; margin: 4px 0 6px; }
+.next b { color: #fff; }
+.hor div { display: grid; grid-template-columns: 52px 70px 1fr; padding: 3px 4px; border-bottom: 1px solid #1e1e2e; font-size: 15px; }
+.hor .past { color: #70708a; } .hor .nx { color: #fff; font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="app"><div class="msg">Connexion…</div></div>
+<div class="foot"><span class="dot" id="dot"></span><span id="foot"></span></div>
+
+<script>
+// Page des parents : lit le résumé envoyé par VBall et se met à jour toute seule.
+var LIVE_DB = 'https://vball-direct-default-rtdb.firebaseio.com';   // adresse de la base Firebase (databaseURL)
+
+var code = (new URLSearchParams(location.search).get('c') || '').replace(/[^a-z0-9]/gi, '');
+var data = null, lastOk = 0, es = null, poll = null;
+// 4.3 : horaire du jour, publié par Claude à partir du site du RSEQ (s'il n'y en a pas, la page fonctionne comme avant)
+var HOR = null;
+function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function hmin(h) { var p = String(h || '').split(/[h:]/); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+function hfmt(h) { var m = hmin(h); return Math.floor(m / 60) + 'h' + (m % 60 ? ('0' + m % 60).slice(-2) : ''); }
+function loadHor() {
+  fetch('../../horaire.json?x=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ HOR = (j && j[today()]) || null; render(); }).catch(function(){});
+}
+function nextMatch() {
+  if (!HOR || !HOR.matchs) return null;
+  var now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  return HOR.matchs.filter(function(m){ return hmin(m.h) > nm - 5; })[0] || null;
+}
+function horBlock() {
+  if (!HOR || !HOR.matchs || !HOR.matchs.length) return '';
+  var nx = nextMatch(), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+  var h = '<h3>Horaire du jour' + (HOR.lieu ? ' · ' + esc(HOR.lieu) : '') + '</h3><div class="hor">';
+  HOR.matchs.forEach(function(m){
+    var c = (m === nx) ? 'nx' : (hmin(m.h) + 50 < nm ? 'past' : '');
+    h += '<div class="' + c + '"><span>' + hfmt(m.h) + '</span><span>' + (m.terrain ? 'terrain ' + esc(m.terrain) : '') + '</span><span>' + esc(m.adv) + '</span></div>';
+  });
+  return h + '</div>';
+}
+function nextLine() {
+  var nx = nextMatch(); if (!nx) return '';
+  return '<div class="next">Prochain match à <b>' + hfmt(nx.h) + '</b>' + (nx.terrain ? ', terrain ' + esc(nx.terrain) : '') + ', contre <b>' + esc(nx.adv) + '</b></div>';
+}
+// set en cours = commencé et pas fini ; entre deux matchs, une pause est normale : pas de message
+function setEnCours(d) {
+  if (!(d.nous || d.eux)) return false;
+  var cur = (d.sets || []).filter(function(x){ return x.n == d.set; })[0];
+  return !(cur && cur.fini);
+}
+function matchFini(d) {
+  var m = (d.matchs || []).filter(function(x){ return x.cur; })[0];
+  return !!(m && m.sets && m.sets.length && m.sets.every(function(x){ return x.fini; }));
+}
+
+function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+function render() {
+  var app = document.getElementById('app');
+  if (!LIVE_DB || !code) { app.innerHTML = '<div class="msg">Lien incomplet.<br>Redemande le lien à l\'entraîneur.</div>'; return; }
+  if (!data) { app.innerHTML = (HOR ? nextLine() + horBlock() : '') + '<div class="msg">Aucun match diffusé pour l\'instant.<br>La page se mettra à jour toute seule.</div>'; return; }
+  if (!data.on) { app.innerHTML = (HOR ? nextLine() + horBlock() : '') + '<div class="msg">📡 Diffusion en pause.<br>La page se mettra à jour toute seule quand elle reprendra.</div>'; return; }
+  var d = data, h = '';
+  var age = d.ts ? (Date.now() - d.ts) / 60000 : 0;
+  if (age > 3 && setEnCours(d)) h += '<div class="net">📶 Le réseau du gymnase est déficient en ce moment. Le score se mettra à jour dès que la connexion reviendra.<br><small>Dernier score reçu il y a ' + Math.round(age) + ' min.</small></div>';
+  if (HOR && (matchFini(d) || !setEnCours(d))) h += nextLine();
+  h += '<div class="top"><b>' + esc(d.equipe) + ' vs ' + esc(d.adv) + '</b><br>' + esc(d.tournoi) + ' · ' + esc(d.match) + '</div>';
+  h += '<div class="board">';
+  h += '<div><div class="tname nous">' + esc(d.equipe) + '</div><div class="num">' + (d.nous || 0) + '</div><div class="serve">' + (d.sert === 'N' ? '● au service' : '') + '</div></div>';
+  h += '<div class="mid">VS</div>';
+  h += '<div><div class="tname">' + esc(d.adv) + '</div><div class="num">' + (d.eux || 0) + '</div><div class="serve">' + (d.sert === 'A' ? '● au service' : '') + '</div></div>';
+  h += '</div><div class="setlbl">Set ' + esc(d.set) + '</div>';
+  var ms = d.matchs || [];
+  if (ms.length) {
+    var ordre = ms.filter(function(m){ return m.cur; }).concat(ms.filter(function(m){ return !m.cur; }).reverse());
+    h += '<h3>Matchs du tournoi</h3><div class="ms">';
+    ordre.forEach(function(m){
+      h += '<div class="' + (m.cur ? 'mcur' : '') + '"><div class="mrow"><span class="l">' + esc(d.equipe) + '</span><b>' + m.g + '</b><i>:</i><b>' + m.p + '</b><span class="r">' + esc(m.adv) + '</span></div>';
+      h += '<div class="msets">' + (m.sets || []).map(function(x){
+        var c = !x.fini ? 'c' : (x.nous > x.eux ? 'w' : 'p');
+        return '<span class="' + c + '">' + x.nous + '-' + x.eux + '</span>';
+      }).concat(m.cur ? ['en cours'] : []).join(' · ') + '</div></div>';
+    });
+    h += '</div>';
+  }
+  var fil = d.fil || [];
+  if (fil.length) {
+    h += '<h3>Derniers points</h3><div class="fil">';
+    fil.slice().reverse().forEach(function(r, i){
+      h += '<div' + (i === 0 ? ' class="top1"' : '') + '><span class="' + (r.s === 'N' ? 'n' : 'a') + '">' + esc(r.txt) + '</span><span>' + esc(r.sc) + '</span></div>';
+    });
+    h += '</div>';
+  }
+  if (HOR) h += horBlock();
+  app.innerHTML = h;
+}
+
+function foot() {
+  var dot = document.getElementById('dot'), f = document.getElementById('foot');
+  var fresh = lastOk && Date.now() - lastOk < 60000;
+  dot.className = 'dot ' + (fresh ? 'ok' : 'err');
+  if (data && data.ts) {
+    var sec = Math.max(0, Math.round((Date.now() - data.ts) / 1000));
+    f.textContent = 'Mis à jour il y a ' + (sec < 60 ? sec + ' s' : Math.round(sec / 60) + ' min');
+  } else f.textContent = fresh ? 'En ligne' : 'Reconnexion…';
+}
+
+var url = LIVE_DB.replace(/\/$/, '') + '/live/' + code + '.json';
+
+function fetchOnce() {
+  return fetch(url, { cache:'no-store' }).then(function(r){ return r.json(); })
+    .then(function(j){ data = j; lastOk = Date.now(); render(); foot(); })
+    .catch(function(){ foot(); });
+}
+
+// Flux en direct (Firebase envoie chaque changement); sinon on relit aux 5 s
+function stream() {
+  if (es) es.close();
+  try {
+    es = new EventSource(url);
+    var onEv = function(e){
+      lastOk = Date.now();
+      try {
+        var m = JSON.parse(e.data);
+        if (m.path === '/') { data = m.data; render(); foot(); } else fetchOnce();
+      } catch(x){ fetchOnce(); }
+    };
+    es.addEventListener('put', onEv);
+    es.addEventListener('patch', onEv);
+    es.addEventListener('keep-alive', function(){ lastOk = Date.now(); foot(); });
+    es.onerror = function(){ foot(); };
+  } catch(e) {}
+}
+
+render();
+if (!code) loadHor();
+if (LIVE_DB && code) {
+  fetchOnce(); stream();
+  poll = setInterval(function(){ if (Date.now() - lastOk > 20000) fetchOnce(); foot(); render(); }, 5000);
+  loadHor(); setInterval(loadHor, 10 * 60000);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) { fetchOnce(); stream(); } });
+}
+</script>
+</body>
+</html>
