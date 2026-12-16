@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<title>VBall 4.2.1</title>
+<title>VBall 4.3</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -68,6 +68,7 @@ body {
 .order-slots div small { display: block; font-size: 13px; color: #9090a8; font-weight: 700; }
 .order-net { text-align: center; font-size: 11px; letter-spacing: 3px; color: #9090a8; border-bottom: 2px solid #9090a8; padding-bottom: 2px; margin-top: 6px; }
 .order-slots div.next { border-color: #4f8eff; box-shadow: 0 0 0 1px #4f8eff; }
+.order-names button.nsel { border-color: #f5c518; box-shadow: 0 0 0 2px #f5c518; color: #f5c518; }
 .order-slots div.sel { border-color: #f5c518; box-shadow: 0 0 0 2px #f5c518; background: rgba(245,197,24,.12); }
 .order-names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
 .order-names button { height: 56px; border-radius: 12px; border: 1px solid #4a4a6a; background: #1e1e2e; color: #fff; font-size: 19px; font-weight: 700; font-family: inherit; }
@@ -436,13 +437,14 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 </head>
 <body>
 <div id="saveAlarm" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#d00000;color:#fff;font-weight:800;font-size:16px;padding:12px 14px;align-items:center;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,.6)">
-  <span style="flex:1">⚠ SAUVEGARDE IMPOSSIBLE : mémoire pleine. Ne ferme pas l'appli. Fais Exporter, sauvegarde JSON, maintenant.</span>
+  <span style="flex:1">⚠ SAUVEGARDE IMPOSSIBLE : mémoire pleine. Ne ferme pas l'appli.</span>
+  <button id="saveAlarmBtn" style="flex:none;background:#fff;color:#d00000;border:0;border-radius:10px;font-weight:800;font-size:15px;padding:10px 12px;font-family:inherit">💾 Sauvegarder maintenant</button>
 </div>
 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.2.1</span>
+    <span class="logo">VBALL 4.3</span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -527,7 +529,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <div class="order-overlay" id="orderOverlay">
   <div class="order-box">
     <h3 id="orderTitle">Ordre de départ</h3>
-    <p class="order-help" id="orderHelp">Touche les 6 joueuses dans l'ordre de la feuille de match (1 = au service). La libero remplace la centrale toute seule. Pour échanger deux filles, touche-les dans la grille.</p>
+    <p class="order-help" id="orderHelp">Touche un nom, puis sa case. Ou touche deux fois un nom pour le mettre dans la prochaine case (1 = au service). Pour échanger deux filles, touche-les dans la grille. La libero remplace la centrale toute seule.</p>
     <p class="order-warn" id="orderWarn"></p>
     <div class="order-net">FILET</div>
     <div class="order-slots" id="orderSlots"></div>
@@ -597,6 +599,9 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
       <button class="mbtn copy exp-btn" id="btnExpJson" style="background:rgba(0,229,229,.15); color:#00e5e5; border:1px solid rgba(0,229,229,.4);">💾 Sauvegarde .json</button>
       <div class="exp-sec" style="margin-top:34px;">Restaurer</div>
       <button class="mbtn copy exp-btn" id="btnImportJson" style="background:#2a2a3e; color:#ffb800; border:1px solid rgba(255,184,0,.5);">📥 Importer une sauvegarde .json</button>
+      <div class="exp-sec">Sauvegarde dans le nuage</div>
+      <div id="cloudInfo" style="font-size:13px;color:#b0b0c8;line-height:1.4;margin:0 2px 8px">—</div>
+      <button class="mbtn copy exp-btn" id="btnCloudGet" style="background:#2a2a3e; color:#6ba5ff; border:1px solid rgba(107,165,255,.5);">☁ Récupérer du nuage</button>
       <div class="modal-hint" style="margin-top:4px;">Remplace toutes les données de l'appli par celles du fichier.</div>
     </div>
   </div>
@@ -689,6 +694,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
       <button class="tbtn"         id="btnRenameTourn">✏️ Renommer</button>
       <button class="tbtn"         id="btnSwitchTourn">📁 Tournois</button>
       <button class="tbtn accent"  id="btnLive">📡 Direct</button>
+      <button class="tbtn"         id="btnHoraire">🗓 Horaire</button>
     </div>
 
     <div class="tourn-recap" id="tournRecap">—</div>
@@ -721,6 +727,8 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
     <div class="live-link" id="liveLink">—</div>
     <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
       <button class="mbtn copy" id="liveToggle">📡 Démarrer la diffusion</button>
+      <button class="mbtn" id="livePause" style="background:#2a2a3e;color:#ffe08a;border:1px solid #f5c518;">⏸ Entre deux matchs</button>
+      <button class="mbtn" id="liveView" style="background:#10213a;color:#d8e6ff;border:1px solid #6ba5ff;">👀 Voir la page des parents</button>
       <button class="mbtn close" id="liveShare">🔗 Envoyer le lien aux parents</button>
       <button class="mbtn close" id="liveClose">Fermer</button>
     </div>
@@ -734,7 +742,40 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
     <div class="modal-hint">Sélectionne un tournoi ou crée-en un nouveau.</div>
     <div id="tournListItems" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px; max-height:300px; overflow-y:auto;"></div>
     <button class="mbtn copy" id="btnCreateTourn" style="width:100%; margin-bottom:8px;">+ Nouveau tournoi</button>
+    <button class="mbtn" id="btnArchive" style="width:100%; margin-bottom:8px; background:#2a2a3e; color:#fff; border:1px solid #4a4a6a;">🗄 Archiver de vieux tournois</button>
     <button class="mbtn close" id="tournListClose" style="width:100%;">Fermer</button>
+  </div>
+</div>
+
+<!-- 4.3 : HORAIRE DU JOUR (publié par Claude à partir du site du RSEQ) -->
+<div class="overlay" id="horOverlay">
+  <div class="modal">
+    <div class="modal-title" id="horTitle">🗓 Horaire</div>
+    <div class="modal-hint" id="horHint"></div>
+    <div id="horList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px; max-height:420px; overflow-y:auto;"></div>
+    <button class="mbtn close" id="horClose" style="width:100%;">Fermer</button>
+  </div>
+</div>
+
+<!-- 4.3 : DÉPLACER UN MATCH -->
+<div class="overlay" id="moveOverlay">
+  <div class="modal">
+    <div class="modal-title" id="moveTitle">Déplacer</div>
+    <div class="modal-hint">Choisis le tournoi où mettre ce match.</div>
+    <div id="moveList" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px; max-height:320px; overflow-y:auto;"></div>
+    <button class="mbtn" id="moveNew" style="width:100%; margin-bottom:8px; background:#2a2a3e; color:#fff; border:1px solid #4a4a6a;">+ Dans un nouveau tournoi</button>
+    <button class="mbtn close" id="moveClose" style="width:100%;">Annuler</button>
+  </div>
+</div>
+
+<!-- 4.2.2 : ARCHIVER -->
+<div class="overlay" id="archOverlay">
+  <div class="modal">
+    <div class="modal-title">🗄 Archiver</div>
+    <div class="modal-hint">Coche les tournois à mettre dans un fichier. Ils seront ensuite retirés du téléphone pour libérer la mémoire. <span id="archMem"></span></div>
+    <div id="archList" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px; max-height:320px; overflow-y:auto;"></div>
+    <button class="mbtn copy" id="archGo" style="width:100%; margin-bottom:8px;">💾 Créer le fichier d'archive</button>
+    <button class="mbtn close" id="archClose" style="width:100%;">Fermer</button>
   </div>
 </div>
 
@@ -747,6 +788,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
       <button class="menu-item" id="mmActivate">✓ Rendre actif</button>
       <button class="menu-item" id="mmRename">✏️ Renommer</button>
       <button class="menu-item" id="mmNote">📝 Notes du match</button>
+      <button class="menu-item" id="mmMove">📁 Déplacer vers un autre tournoi</button>
       <button class="menu-item warn" id="mmDelete">🗑 Supprimer</button>
     </div>
     <button class="mbtn close" id="matchMenuClose" style="width:100%;">Annuler</button>
@@ -874,6 +916,7 @@ function save() {
   if (!ok) { try { localStorage.setItem(STORE_KEY, dbJSON(false)); ok = true; } catch(e3) {} }
   saveAlarm(!ok);
   if (window.live) live.tick();
+  if (window.cloud) cloud.onSave();
 }
 // Les copies des autres versions (même site) prennent de la place : on retire leur historique Annuler.
 // On ne supprime JAMAIS une copie : vb30 (3.x) contient des tournois qui ne sont nulle part ailleurs.
@@ -901,7 +944,7 @@ function storageKo() {
 
 function load() {
   try {
-    // 4.2 officielle : mêmes données que la 4.1 officielle (vb41), rien à migrer.
+    // 4.3 officielle : mêmes données que la 4.1 et la 4.2 officielles (vb41), rien à migrer.
     // (4.1 : données vb41 = celles de l'essai 4.1.) Au premier lancement, on y ajoute
     // les tournois notés seulement dans la 4.0 officielle (vb40), pour ne rien perdre.
     var raw = localStorage.getItem('vb41') || localStorage.getItem('vb40');
@@ -1289,7 +1332,10 @@ function renderPlayers() {
 // ═══ 4.1 : ORDRE DE DÉPART ═══
 // On touche les 6 joueuses dans l'ordre de la feuille de match. Si le set est déjà
 // commencé, on refait tout le set avec le bon ordre : serveuses, services, rotations.
-var _order = [], _orderNow = false, _oSel = -1;
+var _order = [], _orderNow = false, _oSel = -1, _nSel = null;
+// 4.3 : les cases peuvent se remplir dans n'importe quel ordre (des trous possibles)
+function oFilled() { var n = 0; for (var i = 0; i < 6; i++) if (_order[i]) n++; return n; }
+function oFirstEmpty() { for (var i = 0; i < 6; i++) if (!_order[i]) return i; return -1; }
 function orderCandidates() { var s = S(), m = M(); return activeNames(s, m).filter(function(n){ return roleOf(s, n) !== 'L'; }); }
 // 4.2 : en plein set, on demande d'abord : positions actuelles ou ordre de départ
 function openOrder() {
@@ -1303,10 +1349,10 @@ document.getElementById('ordQStart').onclick = function(){ closeOrdQ(); openOrde
 document.getElementById('ordQCancel').onclick = closeOrdQ;
 function openOrderMode(now) {
   var s = S(), m = M(); ensureLineup(s, m);
-  _order = []; _orderNow = now; _oSel = -1;
+  _order = []; _orderNow = now; _oSel = -1; _nSel = null;
   document.getElementById('orderTitle').textContent = (now ? 'Positions actuelles · Set ' : 'Ordre de départ · Set ') + m.curSet;
   var nr = buildRallies(s).length;
-  document.getElementById('orderWarn').textContent = now ? 'Touche les 6 filles selon leur position sur le terrain en ce moment (la centrale, pas la libero), ou « Comme à l\'écran » puis touche deux filles dans la grille pour les échanger. Le pointage et les échanges déjà joués ne changent pas.' :
+  document.getElementById('orderWarn').textContent = now ? 'Place les 6 filles où elles sont sur le terrain en ce moment (la centrale, pas la libero) : touche un nom, puis sa case. Ou « Comme à l\'écran », puis touche deux filles dans la grille pour les échanger. Le pointage et les échanges déjà joués ne changent pas.' :
     (setHasRallies(s) ? 'Set commencé : les ' + nr + ' échanges déjà joués seront recalculés avec ce nouvel ordre.' : '');
   document.getElementById('orderLast').style.display = (!now && lastMatchStart()) ? '' : 'none';
   document.getElementById('orderBase').style.display = now ? 'none' : '';
@@ -1326,33 +1372,43 @@ function lastMatchStart() {
 function renderOrder() {
   var h = '';
   // disposé comme sur le terrain : 4 3 2 en avant, 5 6 1 en arrière (le 1 en bas à droite)
-  [3,2,1,4,5,0].forEach(function(i){ h += '<div data-oi="' + i + '" class="' + (i === _oSel ? 'sel' : (i === _order.length ? 'next' : '')) + '"><small>' + (i+1) + (i === 0 ? (_orderNow ? '' : ' · service') : '') + '</small>' + (_order[i] || '') + '</div>'; });
+  var nx = _nSel ? -1 : oFirstEmpty();
+  [3,2,1,4,5,0].forEach(function(i){ h += '<div data-oi="' + i + '" class="' + (i === _oSel ? 'sel' : (i === nx ? 'next' : '')) + '"><small>' + (i+1) + (i === 0 ? (_orderNow ? '' : ' · service') : '') + '</small>' + (_order[i] || '') + '</div>'; });
   document.getElementById('orderSlots').innerHTML = h;
   document.getElementById('orderNames').innerHTML = orderCandidates().map(function(n){
-    return '<button class="' + (_order.indexOf(n) >= 0 ? 'used' : '') + '" data-o="' + n + '">' + n + '</button>'; }).join('');
-  document.getElementById('orderOk').disabled = _order.length !== 6;
-  document.getElementById('orderOk').style.opacity = _order.length === 6 ? 1 : .4;
+    return '<button class="' + (n === _nSel ? 'nsel ' : '') + (_order.indexOf(n) >= 0 ? 'used' : '') + '" data-o="' + n + '">' + n + '</button>'; }).join('');
+  document.getElementById('orderOk').disabled = oFilled() !== 6;
+  document.getElementById('orderOk').style.opacity = oFilled() === 6 ? 1 : .4;
 }
 // 4.2 : toucher deux filles dans la grille les fait changer de place (le reste ne bouge pas)
 document.getElementById('orderSlots').addEventListener('click', function(e){
   var d = e.target.closest('[data-oi]'); if (!d) return;
   var i = parseInt(d.getAttribute('data-oi'), 10);
-  if (!_order[i]) { _oSel = -1; renderOrder(); return; }
-  if (_oSel < 0) _oSel = i;
+  if (_nSel) {                                   // 4.3 : nom choisi, puis sa case
+    var j = _order.indexOf(_nSel);
+    if (j >= 0 && j !== i) _order[j] = _order[i] || null;   // elle était déjà placée : échange
+    _order[i] = _nSel; _nSel = null; _oSel = -1;
+    renderOrder(); return;
+  }
+  if (_oSel < 0) _oSel = i;                      // case choisie (vide ou non)
   else if (_oSel === i) _oSel = -1;
-  else { var x = _order[_oSel]; _order[_oSel] = _order[i]; _order[i] = x; _oSel = -1; }
+  else { var x = _order[_oSel] || null; _order[_oSel] = _order[i] || null; _order[i] = x; _oSel = -1; }
   renderOrder();
 });
 document.getElementById('orderNames').addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
   var n = b.getAttribute('data-o'), i = _order.indexOf(n);
-  if (_oSel >= 0 && i < 0) { _order[_oSel] = n; _oSel = -1; renderOrder(); return; }   // case choisie + fille du banc : elle prend cette place
-  _oSel = -1;
-  if (i >= 0) _order = _order.slice(0, i);          // retoucher un nom : on reprend à partir de lui
-  else if (_order.length < 6) _order.push(n);
+  if (_oSel >= 0) {                                 // case choisie, puis un nom : il prend cette case
+    if (i >= 0 && i !== _oSel) _order[i] = _order[_oSel] || null;
+    _order[_oSel] = n; _oSel = -1; _nSel = null; renderOrder(); return;
+  }
+  if (_nSel !== n) { _nSel = n; renderOrder(); return; }   // 4.3 : 1er toucher = choisir (puis toucher sa case)
+  _nSel = null;                                      // 2e toucher sur le même nom
+  if (i >= 0) _order[i] = null;                      // déjà placée : elle retourne dans la liste
+  else { var k = oFirstEmpty(); if (k >= 0) _order[k] = n; }   // sinon : prochaine case libre (méthode de 1 à 6)
   renderOrder();
 });
-document.getElementById('orderClear').onclick = function(){ _order = []; _oSel = -1; renderOrder(); };
+document.getElementById('orderClear').onclick = function(){ _order = []; _oSel = -1; _nSel = null; renderOrder(); };
 document.getElementById('orderBase').onclick = function(){
   var c = orderCandidates(); _order = BASE_LINEUP.filter(function(n){ return c.indexOf(n) >= 0; }); renderOrder();
 };
@@ -1361,7 +1417,7 @@ document.getElementById('orderLast').onclick = function(){
 };
 document.getElementById('orderCancel').onclick = function(){ document.getElementById('orderOverlay').classList.remove('show'); };
 document.getElementById('orderOk').onclick = function(){
-  if (_order.length !== 6) return;
+  if (oFilled() !== 6) return;
   if (_orderNow) applyNow(S(), _order.slice()); else applyOrder(S(), _order.slice());
   document.getElementById('orderOverlay').classList.remove('show');
   renderPlayers(); renderServe(); renderScore(); save();
@@ -1916,7 +1972,9 @@ document.getElementById('plusEnd').onclick = function(){
   confirmThen(function(){
     var m = M(); m.ended = true;
     var r = matchResult(m), txt = {V:'Victoire', D:'Défaite', E:'Égalité', NP:'Non joué'}[r];
-    renderAll(); save(); toast('Match terminé · ' + txt + ' ' + matchSetScoreLine(m));
+    renderAll(); save();
+    if (window.live && live.isOn()) live.pauseNow();   // 4.3 : pause automatique pour les parents
+    toast('Match terminé · ' + txt + ' ' + matchSetScoreLine(m) + (window.live && live.isOn() ? ' · diffusion en pause' : ''));
   });
 };
 function matchSetScoreLine(m) {
@@ -2482,6 +2540,75 @@ document.getElementById('btnNewMatch').onclick = function() {
 
 };
 
+// 4.3 : HORAIRE. Le fichier est gardé dans le téléphone pour fonctionner sans réseau au gymnase.
+function horToday() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function horFmt(h) { var p = String(h || '').split(/[h:]/), m = (+p[0] || 0) * 60 + (+p[1] || 0); return Math.floor(m / 60) + 'h' + (m % 60 ? ('0' + m % 60).slice(-2) : ''); }
+function horCached() { try { return JSON.parse(localStorage.getItem('vbHoraire') || 'null'); } catch(e) { return null; } }
+function horFetch() {
+  return fetch('horaire.json?x=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ if (j) { try { localStorage.setItem('vbHoraire', JSON.stringify(j)); } catch(e) {} } return j; })
+    .catch(function(){ return null; });
+}
+function horPick(all) {
+  if (!all) return null;
+  var t = horToday();
+  if (all[t]) return { date:t, d:all[t], today:true };
+  var next = Object.keys(all).filter(function(k){ return /^\d{4}-/.test(k) && k > t; }).sort()[0];
+  return next ? { date:next, d:all[next], today:false } : null;
+}
+function horCopy(txt) {
+  var done = function(){ toast('« ' + txt + ' » copié'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, function(){ prompt('Copie ce nom :', txt); }); }
+  else prompt('Copie ce nom :', txt);
+}
+function horCreate(m) {
+  var t = T(), next = t.matches.length + 1, lastM = t.matches[t.matches.length - 1], r = {};
+  t.names.forEach(function(n){ r[n] = (lastM && lastM.sets[1].roles[n]) || 'A'; });
+  var nm = freshMatch(next, t.names, r);
+  nm.name = horFmt(m.h) + ' ' + m.adv; nm.adverse = m.adv;
+  t.matches.push(nm); t.activeMatchId = nm.id;
+  document.getElementById('horOverlay').classList.remove('show');
+  document.getElementById('tournOverlay').classList.remove('show');
+  renderAll(); renderTournamentScreen(); save();
+  toast('Match contre ' + m.adv + ' créé');
+  setTimeout(openOrder, 350);
+}
+function horRender(all) {
+  var pick = horPick(all), el = document.getElementById('horList'), hint = document.getElementById('horHint');
+  el.innerHTML = '';
+  if (!pick || !pick.d || !(pick.d.matchs || []).length) {
+    document.getElementById('horTitle').textContent = '🗓 Horaire';
+    hint.textContent = 'Aucun horaire pour aujourd\'hui. Crée tes matchs comme d\'habitude avec « + Nouveau match ».';
+    return;
+  }
+  var d = pick.d;
+  document.getElementById('horTitle').textContent = '🗓 ' + (pick.today ? 'Aujourd\'hui' : 'Prochain tournoi : ' + pick.date);
+  hint.textContent = [d.tournoi, d.lieu].filter(Boolean).join(' · ');
+  var nrm = function(x){ return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); };
+  d.matchs.forEach(function(m){
+    var a = nrm(m.adv);
+    var deja = pick.today && T().matches.some(function(x){ var b = nrm(x.adverse); return b && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0); });
+    var row = document.createElement('div');
+    row.style.cssText = 'background:#0d0d14;border:1px solid #252535;border-radius:12px;padding:10px 12px;' + (deja ? 'opacity:.45;' : '');
+    row.innerHTML = '<div style="color:#fff;font-size:17px;font-weight:800">' + horFmt(m.h) + (m.terrain ? ' · terrain ' + m.terrain : '') + '</div>' +
+      '<div style="color:#d0d0e0;font-size:16px;margin:2px 0 8px">' + m.adv + '</div>' +
+      '<div style="display:flex;gap:8px"><button class="mbtn" data-a="copy" style="flex:1;background:#2a2a3e;color:#fff;border:1px solid #4a4a6a;height:46px">📋 Copier</button>' +
+      (pick.today && !deja ? '<button class="mbtn copy" data-a="new" style="flex:1;height:46px">+ Créer ce match</button>' : '') +
+      (deja ? '<span style="flex:1;align-self:center;text-align:center;color:#9090a8;font-weight:700">✓ déjà créé</span>' : '') + '</div>';
+    row.querySelector('[data-a="copy"]').onclick = function(){ horCopy(m.adv); };
+    var nb = row.querySelector('[data-a="new"]');
+    if (nb) nb.onclick = function(){ confirmAsk('Créer le match ?', horFmt(m.h) + ' contre ' + m.adv, function(){ horCreate(m); }); };
+    el.appendChild(row);
+  });
+}
+document.getElementById('btnHoraire').onclick = function(){
+  horRender(horCached());
+  document.getElementById('horOverlay').classList.add('show');
+  horFetch().then(function(j){ if (j) horRender(j); });
+};
+document.getElementById('horClose').onclick = function(){ document.getElementById('horOverlay').classList.remove('show'); };
+horFetch();   // garde l'horaire dans le téléphone dès l'ouverture (utile si le réseau du gymnase est déficient)
+
 // Renommer tournoi
 document.getElementById('btnRenameTourn').onclick = function() {
   var t = T();
@@ -2586,6 +2713,52 @@ document.getElementById('mmDelete').onclick = function(){
     renderAll();
     save();
     toast('Match supprimé');
+  });
+};
+
+// 4.3 : déplacer un match vers un autre tournoi (rien n'est copié ni perdu : le match change de tournoi)
+function moveMatchTo(dest) {
+  var t = T(), m = t.matches.find(function(x){ return x.id === _menuMatchId; });
+  if (!m || !dest || dest === t) return;
+  t.matches = t.matches.filter(function(x){ return x !== m; });
+  if (!t.matches.length) {
+    var r = {}; t.names.forEach(function(n){ r[n] = (m.sets[1].roles && m.sets[1].roles[n]) || DEFAULT_ROLES[n] || 'A'; });
+    t.matches.push(freshMatch(1, t.names, r));
+  }
+  if (t.activeMatchId === m.id) t.activeMatchId = t.matches[t.matches.length - 1].id;
+  (m.names || []).forEach(function(n){ if (dest.names.indexOf(n) < 0) dest.names.push(n); });
+  // un nouveau tournoi vide (un seul match sans aucun point) : on remplace ce match vide
+  if (dest.matches.length === 1 && !SETS(dest.matches[0]).some(function(i){ var x = dest.matches[0].sets[i]; return x && ((x.log || []).length || x.nous || x.adv); })) dest.matches = [];
+  dest.matches.push(m);
+  document.getElementById('moveOverlay').classList.remove('show');
+  save(); renderTournamentScreen(); renderAll();
+  toast(m.name + ' déplacé dans « ' + dest.name + ' »');
+}
+document.getElementById('mmMove').onclick = function(){
+  var t = T(), m = t.matches.find(function(x){ return x.id === _menuMatchId; });
+  if (!m) return;
+  document.getElementById('matchMenuOverlay').classList.remove('show');
+  document.getElementById('moveTitle').textContent = '📁 Déplacer « ' + m.name + ' »';
+  var el = document.getElementById('moveList'); el.innerHTML = '';
+  DB.tournaments.forEach(function(x){
+    if (x === t) return;
+    var b = document.createElement('button'); b.className = 'menu-item'; b.textContent = x.name;
+    b.onclick = function(){ moveMatchTo(x); };
+    el.appendChild(b);
+  });
+  if (!el.children.length) el.innerHTML = '<div style="color:#9090a8">Aucun autre tournoi : crée-en un nouveau ci-dessous.</div>';
+  document.getElementById('moveOverlay').classList.add('show');
+};
+document.getElementById('moveClose').onclick = function(){ document.getElementById('moveOverlay').classList.remove('show'); };
+document.getElementById('moveNew').onclick = function(){
+  promptAsk('Nom du nouveau tournoi', 'Tournoi ' + new Date().toLocaleDateString('fr-FR'), function(v){
+    if (!v) return;
+    var cur = DB.activeTournamentId;
+    var nt = { id: uid(), name: v, createdAt: new Date().toISOString(), names: T().names.slice(), matches: [], finished: false };
+    DB.tournaments.push(nt);
+    moveMatchTo(nt);
+    nt.activeMatchId = nt.matches[0].id;
+    DB.activeTournamentId = cur; save(); renderAll();
   });
 };
 
@@ -3027,7 +3200,7 @@ function buildTournamentCSV() {
 
 // Bouton export du match courant
 document.getElementById('btnExport').onclick = function() {
-  (document.getElementById('memUse').textContent = 'mémoire : ' + storageKo() + ' Ko sur environ 5 000 (' + storageDetail() + ')'), document.getElementById('exportOverlay').classList.add('show');
+  (document.getElementById('memUse').textContent = 'mémoire : ' + storageKo() + ' Ko sur environ 5 000 (' + storageDetail() + ')'), (document.getElementById('cloudInfo').innerHTML = cloud.info()), document.getElementById('exportOverlay').classList.add('show');
 };
 document.getElementById('btnExportClose').onclick = function(){
   document.getElementById('exportOverlay').classList.remove('show');
@@ -3116,6 +3289,18 @@ document.getElementById('restoreFile').addEventListener('change', function(e){
     try {
       var d = JSON.parse(evt.target.result);
       if (!d || !d.tournaments) throw new Error('Format invalide');
+      if (d.archive) {
+        var have = DB.tournaments.map(function(t){ return t.id; });
+        var add = d.tournaments.filter(function(t){ return have.indexOf(t.id) < 0; });
+        confirmAsk('Remettre cette archive ?', add.length + ' tournoi' + (add.length > 1 ? 's' : '') + ' sera ajouté' + (add.length > 1 ? 's' : '') + ' aux données actuelles (rien n\'est remplacé).', function(){
+          add.forEach(function(t){ DB.tournaments.push(t); });
+          save();
+          if (_saveFailed) { DB.tournaments = DB.tournaments.filter(function(t){ return add.indexOf(t) < 0; }); toast('Mémoire pleine : archive non ajoutée'); return; }
+          load(); renderAll(); toast("Archive remise");
+        });
+        e.target.value = '';
+        return;
+      }
       confirmAsk('Restaurer cette sauvegarde ?', 'Remplacera toutes les données actuelles.', function(){
         DB = d;
         load(); // repasser par load pour l'intégrité
@@ -3167,15 +3352,141 @@ document.getElementById('btnExpCsv2').onclick = function() {
   shareOrDownload(blob, fname);
   toast('CSV de tous les tournois prêt');
 };
-document.getElementById('btnExpJson').onclick = function() {
+function exportBackup() {
   var blob = new Blob([JSON.stringify(JSON.parse(dbJSON(false)), null, 2)], {type:'application/json'});
   var fname = 'vball_backup_' + new Date().toISOString().slice(0,10) + '.json';
   shareOrDownload(blob, fname);
-  toast('Sauvegarde JSON prête');
+  toast('Sauvegarde JSON prête : envoie-la par Mail');
+}
+document.getElementById('btnExpJson').onclick = exportBackup;
+document.getElementById('saveAlarmBtn').onclick = exportBackup;
+
+// 4.2.2 : ARCHIVER de vieux tournois (fichier .json, puis retirés du téléphone)
+function tournKo(t) { try { return Math.max(1, Math.round(JSON.stringify(t, function(k, v){ return k === 'hist' ? undefined : v; }).length * 2 / 1024)); } catch(e) { return 0; } }
+function openArchive() {
+  var el = document.getElementById('archList'); el.innerHTML = '';
+  DB.tournaments.forEach(function(t){
+    if (t.id === DB.activeTournamentId) return;
+    var lab = document.createElement('label');
+    lab.style.cssText = 'display:flex;align-items:center;gap:10px;background:#0d0d14;border:1px solid #252535;border-radius:10px;padding:10px 12px;color:#fff;font-size:15px;font-weight:700;';
+    lab.innerHTML = '<input type="checkbox" data-tid="' + t.id + '" style="width:22px;height:22px;flex:none">' +
+      '<span style="flex:1">' + t.name + '<br><small style="color:#9090a8;font-weight:600">' + t.matches.length + ' match' + (t.matches.length > 1 ? 's' : '') + ' · ' + tournKo(t) + ' Ko</small></span>';
+    el.appendChild(lab);
+  });
+  if (!el.children.length) el.innerHTML = '<div style="color:#9090a8">Aucun autre tournoi que celui en cours.</div>';
+  document.getElementById('archMem').textContent = 'Mémoire utilisée : ' + storageKo() + ' Ko sur environ 5 000';
+  document.getElementById('tournListOverlay').classList.remove('show');
+  document.getElementById('archOverlay').classList.add('show');
+}
+document.getElementById('btnArchive').onclick = openArchive;
+document.getElementById('archClose').onclick = function(){ document.getElementById('archOverlay').classList.remove('show'); };
+document.getElementById('archGo').onclick = function(){
+  var ids = [].slice.call(document.querySelectorAll('#archList input:checked')).map(function(c){ return c.getAttribute('data-tid'); });
+  if (!ids.length) { toast('Coche au moins un tournoi'); return; }
+  var picked = DB.tournaments.filter(function(t){ return ids.indexOf(t.id) >= 0; });
+  var arch = { archive:true, date:new Date().toISOString().slice(0,10), tournaments:picked };
+  var txt = JSON.stringify(arch, function(k, v){ return k === 'hist' ? undefined : v; }, 2);
+  var fname = 'vball_archive_' + arch.date + '.json';
+  shareOrDownload(new Blob([txt], {type:'application/json'}), fname);
+  document.getElementById('archOverlay').classList.remove('show');
+  setTimeout(function(){
+    confirmAsk('Fichier bien enregistré ?', 'Seulement si « ' + fname + ' » est bien envoyé par Mail ou enregistré dans Fichiers : ' + picked.length + ' tournoi' + (picked.length > 1 ? 's seront retirés' : ' sera retiré') + ' du téléphone. Tu pourras les remettre avec 📥 Importer.', function(){
+      DB.tournaments = DB.tournaments.filter(function(t){ return ids.indexOf(t.id) < 0; });
+      save();
+      if (_saveFailed) { toast('Attention : sauvegarde impossible'); return; }
+      renderAll(); toast(picked.length + ' tournoi' + (picked.length > 1 ? 's archivés' : ' archivé') + ' · mémoire ' + storageKo() + ' Ko');
+    });
+  }, 600);
 };
 document.getElementById('btnImportJson').onclick = function() {
   document.getElementById('exportOverlay').classList.remove('show');
   document.getElementById('restoreFile').click(); // même restauration que 📥 dans l'écran Tournoi
+};
+
+// ═══════════════════════════════════════════
+// 4.3 : SAUVEGARDE AUTOMATIQUE DANS LE NUAGE (Firebase, même base que la diffusion)
+// Une copie par tournoi, toujours la plus récente : /backup/<clé>/<id du tournoi>.
+// Envoyée à la fin de chaque set, quand l'appli passe en arrière-plan, et relancée si le réseau manque.
+// ═══════════════════════════════════════════
+var cloud = (function(){
+  var st = { at:0, err:'' }; try { st = JSON.parse(localStorage.getItem('vbCloud') || '{}'); } catch(e) {}
+  function keep() { try { localStorage.setItem('vbCloud', JSON.stringify(st)); } catch(e) {} }
+  function key() {
+    if (!DB.backupKey) {
+      DB.backupKey = localStorage.getItem('vbBackupKey') || (uid() + uid()).replace(/[^a-z0-9]/g, '').slice(0, 20);
+      save();
+    }
+    try { localStorage.setItem('vbBackupKey', DB.backupKey); } catch(e) {}
+    return DB.backupKey;
+  }
+  function doneCount() {
+    var n = 0; T().matches.forEach(function(m){ SETS(m).forEach(function(i){ if (live.setDone(m, i, m === M())) n++; }); }); return n;
+  }
+  var lastDone = -1, dirty = false, busy = false, timer = null;
+  function url(path) { return LIVE_CFG.databaseURL.replace(/\/$/, '') + '/backup/' + key() + (path || '') + '.json'; }
+  function withTimeout(p, ms) { return Promise.race([p, new Promise(function(_, no){ setTimeout(function(){ no(0); }, ms); })]); }
+  function push() {
+    if (!live.ready() || busy) return;
+    var t = T(); if (!t) return;
+    busy = true; dirty = false;
+    var body = JSON.stringify(t, function(k, v){ return k === 'hist' ? undefined : v; });
+    withTimeout(live.token(), 10000).then(function(tk){
+      return withTimeout(fetch(url('/' + t.id) + '?auth=' + tk, { method:'PUT', body: JSON.stringify({ at:{ '.sv':'timestamp' }, name:t.name, data:body }) }), 20000);
+    }).then(function(res){
+      busy = false;
+      if (res.status === 401 || res.status === 403) { st.err = 'refus'; keep(); return; }
+      if (!res.ok) throw 0;
+      st.at = Date.now(); st.err = ''; keep();
+    }).catch(function(){
+      busy = false; dirty = true; st.err = 'reseau'; keep();
+      clearTimeout(timer); timer = setTimeout(push, 30000);
+    });
+  }
+  function onSave() {
+    if (!window.live) return;
+    dirty = true;
+    var n = doneCount();
+    if (lastDone >= 0 && n > lastDone) push();   // un set vient de finir
+    lastDone = n;
+  }
+  window.addEventListener('online', function(){ if (dirty) push(); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden && dirty) push(); });
+  setInterval(function(){ if (dirty) push(); }, 5 * 60000);
+  function info() {
+    var dd = st.at ? new Date(st.at) : null;
+    var h = dd ? dd.toLocaleDateString('fr-CA', { day:'numeric', month:'short' }) + ' à ' + dd.getHours() + 'h' + ('0' + dd.getMinutes()).slice(-2) : 'aucune pour l\'instant';
+    var e = st.err === 'refus' ? '<br><b style="color:#ff8ea0">Refusé par Firebase : la règle de sécurité n\'est pas encore ajoutée.</b>' : (st.err === 'reseau' ? '<br><span style="color:#ffe08a">En attente du réseau.</span>' : '');
+    return '☁ Dernière copie : ' + h + e + '<br><small>Clé : ' + key() + '</small>';
+  }
+  function getAll(k) {
+    return withTimeout(live.token(), 10000).then(function(tk){
+      return withTimeout(fetch(LIVE_CFG.databaseURL.replace(/\/$/, '') + '/backup/' + k + '.json?auth=' + tk), 20000);
+    }).then(function(r){ if (!r.ok) throw r.status; return r.json(); });
+  }
+  return { push:push, onSave:onSave, info:info, key:key, getAll:getAll };
+})();
+function nEv(t) { var n = 0; (t.matches || []).forEach(function(m){ Object.keys(m.sets || {}).forEach(function(k){ n += ((m.sets[k] || {}).log || []).length; }); }); return n; }
+document.getElementById('btnCloudGet').onclick = function(){
+  promptAsk('Clé de la sauvegarde', cloud.key(), function(k){
+    k = (k || '').trim(); if (!k) return;
+    toast('Lecture du nuage…');
+    cloud.getAll(k).then(function(all){
+      if (!all) { toast('Rien dans le nuage pour cette clé'); return; }
+      var add = [], upd = [];
+      Object.keys(all).forEach(function(id){
+        var t; try { t = JSON.parse(all[id].data); } catch(e) { return; }
+        var i = DB.tournaments.map(function(x){ return x.id; }).indexOf(t.id);
+        if (i < 0) add.push(t); else if (nEv(t) > nEv(DB.tournaments[i])) upd.push({ i:i, t:t });
+      });
+      if (!add.length && !upd.length) { toast('Le téléphone a déjà tout ce qui est dans le nuage'); return; }
+      confirmAsk('Récupérer du nuage ?', add.length + ' tournoi(s) à ajouter, ' + upd.length + ' à compléter (version du nuage plus complète). Rien d\'autre ne change.', function(){
+        upd.forEach(function(u){ DB.tournaments[u.i] = u.t; });
+        add.forEach(function(t){ DB.tournaments.push(t); });
+        if (k !== DB.backupKey) { DB.backupKey = k; try { localStorage.setItem('vbBackupKey', k); } catch(e) {} }
+        save(); load(); renderAll(); toast('Récupéré du nuage');
+      });
+    }).catch(function(e){ toast(e === 401 || e === 403 ? 'Refusé par Firebase (règle à ajouter)' : 'Réseau indisponible, réessaie plus tard'); });
+  });
 };
 
 // ═══════════════════════════════════════════
@@ -3200,7 +3511,7 @@ var LIVE_VIEW = 'https://polypussorel.github.io/vball/direct/';
 
 var live = (function(){
   var st = { on:false, code:'' };
-  try { var r = JSON.parse(localStorage.getItem('vbLive') || '{}'); st.on = !!r.on; st.code = r.code || ''; } catch(e){}
+  try { var r = JSON.parse(localStorage.getItem('vbLive') || '{}'); st.on = !!r.on; st.code = r.code || ''; st.pause = r.pause || null; } catch(e){}
   if (!st.code) {
     var abc = 'abcdefghjkmnpqrstuvwxyz23456789', c = '';
     for (var i = 0; i < 10; i++) c += abc[Math.floor(Math.random() * abc.length)];
@@ -3223,7 +3534,7 @@ var live = (function(){
     }
     var t = document.getElementById('liveStatus');
     if (t) t.textContent = !ready() ? 'Pas encore configurée.' :
-      !st.on ? 'Arrêtée.' : x === 'ok' ? 'En ondes : les parents voient le score.' :
+      !st.on ? 'Arrêtée.' : (st.pause && x === 'ok') ? '⏸ En pause : les parents voient les résultats et l\'horaire. Le direct reprend au premier point.' : x === 'ok' ? 'En ondes : les parents voient le score.' :
       x === 'wait' ? 'Envoi en cours…' : 'Pas de réseau : sera envoyé dès que ça revient.';
   }
 
@@ -3279,7 +3590,19 @@ var live = (function(){
     return !!s.confirmed || !!m.ended || !isActive || i < m.curSet;
   }
 
+  // 4.3 : PAUSE entre deux matchs. Elle finit toute seule au premier point noté après la pause.
+  function ptsTot(mm) { var n = 0; SETS(mm).forEach(function(i){ var x = mm.sets[i]; if (x) n += (x.nous || 0) + (x.adv || 0); }); return n; }
+  function pauseNow() {
+    if (!st.on) return;
+    st.pause = { mid: M().id, tot: ptsTot(M()) }; keep(); tick(true); setStatus(status);
+  }
+  function pauseCheck() {
+    if (!st.pause) return;
+    var m = M(); if (!m) return;
+    if (m.id === st.pause.mid ? ptsTot(m) > st.pause.tot : ptsTot(m) > 0) { st.pause = null; keep(); }
+  }
   function payload() {
+    pauseCheck();
     var t = T(), m = M(), s = S(), w = 0, l = 0;
     t.matches.forEach(function(mm){
       SETS(mm).forEach(function(i){
@@ -3311,7 +3634,7 @@ var live = (function(){
     });
     return {
       matchs:matchs,
-      v:1, owner:auth ? auth.uid : '', on:true,
+      v:1, owner:auth ? auth.uid : '', on:true, pause: !!st.pause,
       equipe:LIVE_TEAM, tournoi:t.name || '', match:m.name || '',
       adv:m.adverse || ADV_NONE, set:m.curSet,
       nous:scoreOf(s,'N'), eux:scoreOf(s,'A'),
@@ -3324,10 +3647,15 @@ var live = (function(){
     if (!ready() || busy || !pending) return;
     busy = true; setStatus('wait');
     var body = pending;
-    token().then(function(tk){
+    // 4.3 : la connexion (jeton) a aussi droit à 10 s au maximum
+    Promise.race([token(), new Promise(function(_, no){ setTimeout(function(){ no(0); }, 10000); })]).then(function(tk){
       var p = JSON.parse(body); p.owner = auth.uid; p.ts = { '.sv':'timestamp' };
+      // 4.3 : réseau déficient : un envoi sans réponse après 10 s est abandonné et relancé
+      var ctl = window.AbortController ? new AbortController() : null;
+      var to = setTimeout(function(){ if (ctl) ctl.abort(); }, 10000);
       return fetch(LIVE_CFG.databaseURL.replace(/\/$/, '') + '/live/' + st.code + '.json?auth=' + tk,
-        { method:'PUT', body:JSON.stringify(p) });
+        { method:'PUT', body:JSON.stringify(p), signal: ctl ? ctl.signal : undefined })
+        .then(function(res){ clearTimeout(to); return res; }, function(e){ clearTimeout(to); throw e; });
     }).then(function(res){
       busy = false;
       if (res.status === 401) { if (auth) auth.exp = 0; throw 0; }
@@ -3350,7 +3678,7 @@ var live = (function(){
   }
 
   function setOn(on) {
-    st.on = on; keep();
+    st.on = on; st.pause = null; keep();
     if (on) { lastSent = ''; tick(true); }
     else if (ready()) {
       pending = JSON.stringify({ v:1, owner:'', on:false, equipe:LIVE_TEAM });
@@ -3362,13 +3690,16 @@ var live = (function(){
   window.addEventListener('online', function(){ if (pending) push(); });
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && st.on) tick(true); });
 
-  return { tick:tick, setOn:setOn, link:link, isOn:function(){ return st.on; }, ready:ready, refresh:function(){ setStatus(st.on ? status : 'off'); } };
+  return { tick:tick, setOn:setOn, link:link, isOn:function(){ return st.on; }, pauseNow:pauseNow, isPaused:function(){ return !!st.pause; }, resume:function(){ st.pause = null; keep(); tick(true); setStatus(status); }, ready:ready, token:token, setDone:setDone, refresh:function(){ setStatus(st.on ? status : 'off'); } };
 })();
 
 function openLive() {
   document.getElementById('liveLink').textContent = live.link();
   document.getElementById('liveToggle').textContent = live.isOn() ? '⏹ Arrêter la diffusion' : '📡 Démarrer la diffusion';
   document.getElementById('liveToggle').className = 'mbtn ' + (live.isOn() ? 'warn' : 'copy');
+  var pb = document.getElementById('livePause');
+  pb.style.display = live.isOn() ? '' : 'none';
+  pb.textContent = live.isPaused() ? '▶ Reprendre le direct maintenant' : '⏸ Entre deux matchs';
   live.refresh();
   document.getElementById('liveOverlay').classList.add('show');
 }
@@ -3379,6 +3710,12 @@ document.getElementById('liveToggle').onclick = function(){
   if (!live.ready()) { toast('Diffusion pas encore configurée'); return; }
   live.setOn(!live.isOn()); haptic(); openLive();
 };
+document.getElementById('livePause').onclick = function(){
+  if (live.isPaused()) { live.resume(); toast('Direct repris'); } else { live.pauseNow(); toast('Pause : les parents voient les résultats et l\'horaire'); }
+  haptic(); openLive();
+};
+// 4.3 : ouvrir la page des parents (dans Safari), pour voir exactement ce qu'ils voient
+document.getElementById('liveView').onclick = function(){ window.open(live.link(), '_blank'); };
 document.getElementById('liveShare').onclick = function(){
   var u = live.link();
   if (navigator.share) { navigator.share({ title:'Score en direct · ' + LIVE_TEAM, url:u }).catch(function(){}); return; }
