@@ -444,7 +444,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 4</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 5</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -727,6 +727,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
     <div class="live-link" id="liveLink">—</div>
     <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
       <button class="mbtn copy" id="liveToggle">📡 Démarrer la diffusion</button>
+      <button class="mbtn" id="livePause" style="background:#2a2a3e;color:#ffe08a;border:1px solid #f5c518;">⏸ Entre deux matchs</button>
       <button class="mbtn" id="liveView" style="background:#10213a;color:#d8e6ff;border:1px solid #6ba5ff;">👀 Voir la page des parents</button>
       <button class="mbtn close" id="liveShare">🔗 Envoyer le lien aux parents</button>
       <button class="mbtn close" id="liveClose">Fermer</button>
@@ -1956,7 +1957,9 @@ document.getElementById('plusEnd').onclick = function(){
   confirmThen(function(){
     var m = M(); m.ended = true;
     var r = matchResult(m), txt = {V:'Victoire', D:'Défaite', E:'Égalité', NP:'Non joué'}[r];
-    renderAll(); save(); toast('Match terminé · ' + txt + ' ' + matchSetScoreLine(m));
+    renderAll(); save();
+    if (window.live && live.isOn()) live.pauseNow();   // 4.3 : pause automatique pour les parents
+    toast('Match terminé · ' + txt + ' ' + matchSetScoreLine(m) + (window.live && live.isOn() ? ' · diffusion en pause' : ''));
   });
 };
 function matchSetScoreLine(m) {
@@ -3493,7 +3496,7 @@ var LIVE_VIEW = 'https://polypussorel.github.io/vball/direct/essai/';   // 4.3 e
 
 var live = (function(){
   var st = { on:false, code:'' };
-  try { var r = JSON.parse(localStorage.getItem('vbLive') || '{}'); st.on = !!r.on; st.code = r.code || ''; } catch(e){}
+  try { var r = JSON.parse(localStorage.getItem('vbLive') || '{}'); st.on = !!r.on; st.code = r.code || ''; st.pause = r.pause || null; } catch(e){}
   if (!st.code) {
     var abc = 'abcdefghjkmnpqrstuvwxyz23456789', c = '';
     for (var i = 0; i < 10; i++) c += abc[Math.floor(Math.random() * abc.length)];
@@ -3516,7 +3519,7 @@ var live = (function(){
     }
     var t = document.getElementById('liveStatus');
     if (t) t.textContent = !ready() ? 'Pas encore configurée.' :
-      !st.on ? 'Arrêtée.' : x === 'ok' ? 'En ondes : les parents voient le score.' :
+      !st.on ? 'Arrêtée.' : (st.pause && x === 'ok') ? '⏸ En pause : les parents voient les résultats et l\'horaire. Le direct reprend au premier point.' : x === 'ok' ? 'En ondes : les parents voient le score.' :
       x === 'wait' ? 'Envoi en cours…' : 'Pas de réseau : sera envoyé dès que ça revient.';
   }
 
@@ -3572,7 +3575,19 @@ var live = (function(){
     return !!s.confirmed || !!m.ended || !isActive || i < m.curSet;
   }
 
+  // 4.3 : PAUSE entre deux matchs. Elle finit toute seule au premier point noté après la pause.
+  function ptsTot(mm) { var n = 0; SETS(mm).forEach(function(i){ var x = mm.sets[i]; if (x) n += (x.nous || 0) + (x.adv || 0); }); return n; }
+  function pauseNow() {
+    if (!st.on) return;
+    st.pause = { mid: M().id, tot: ptsTot(M()) }; keep(); tick(true); setStatus(status);
+  }
+  function pauseCheck() {
+    if (!st.pause) return;
+    var m = M(); if (!m) return;
+    if (m.id === st.pause.mid ? ptsTot(m) > st.pause.tot : ptsTot(m) > 0) { st.pause = null; keep(); }
+  }
   function payload() {
+    pauseCheck();
     var t = T(), m = M(), s = S(), w = 0, l = 0;
     t.matches.forEach(function(mm){
       SETS(mm).forEach(function(i){
@@ -3604,7 +3619,7 @@ var live = (function(){
     });
     return {
       matchs:matchs,
-      v:1, owner:auth ? auth.uid : '', on:true,
+      v:1, owner:auth ? auth.uid : '', on:true, pause: !!st.pause,
       equipe:LIVE_TEAM, tournoi:t.name || '', match:m.name || '',
       adv:m.adverse || ADV_NONE, set:m.curSet,
       nous:scoreOf(s,'N'), eux:scoreOf(s,'A'),
@@ -3648,7 +3663,7 @@ var live = (function(){
   }
 
   function setOn(on) {
-    st.on = on; keep();
+    st.on = on; st.pause = null; keep();
     if (on) { lastSent = ''; tick(true); }
     else if (ready()) {
       pending = JSON.stringify({ v:1, owner:'', on:false, equipe:LIVE_TEAM });
@@ -3660,13 +3675,16 @@ var live = (function(){
   window.addEventListener('online', function(){ if (pending) push(); });
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && st.on) tick(true); });
 
-  return { tick:tick, setOn:setOn, link:link, isOn:function(){ return st.on; }, ready:ready, token:token, setDone:setDone, refresh:function(){ setStatus(st.on ? status : 'off'); } };
+  return { tick:tick, setOn:setOn, link:link, isOn:function(){ return st.on; }, pauseNow:pauseNow, isPaused:function(){ return !!st.pause; }, resume:function(){ st.pause = null; keep(); tick(true); setStatus(status); }, ready:ready, token:token, setDone:setDone, refresh:function(){ setStatus(st.on ? status : 'off'); } };
 })();
 
 function openLive() {
   document.getElementById('liveLink').textContent = live.link();
   document.getElementById('liveToggle').textContent = live.isOn() ? '⏹ Arrêter la diffusion' : '📡 Démarrer la diffusion';
   document.getElementById('liveToggle').className = 'mbtn ' + (live.isOn() ? 'warn' : 'copy');
+  var pb = document.getElementById('livePause');
+  pb.style.display = live.isOn() ? '' : 'none';
+  pb.textContent = live.isPaused() ? '▶ Reprendre le direct maintenant' : '⏸ Entre deux matchs';
   live.refresh();
   document.getElementById('liveOverlay').classList.add('show');
 }
@@ -3676,6 +3694,10 @@ document.getElementById('liveClose').onclick = function(){ document.getElementBy
 document.getElementById('liveToggle').onclick = function(){
   if (!live.ready()) { toast('Diffusion pas encore configurée'); return; }
   live.setOn(!live.isOn()); haptic(); openLive();
+};
+document.getElementById('livePause').onclick = function(){
+  if (live.isPaused()) { live.resume(); toast('Direct repris'); } else { live.pauseNow(); toast('Pause : les parents voient les résultats et l\'horaire'); }
+  haptic(); openLive();
 };
 // 4.3 : ouvrir la page des parents (dans Safari), pour voir exactement ce qu'ils voient
 document.getElementById('liveView').onclick = function(){ window.open(live.link(), '_blank'); };

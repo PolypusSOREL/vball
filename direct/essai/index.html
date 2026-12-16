@@ -56,7 +56,9 @@ h3 { font-size: 11px; color: #9090a8; text-transform: uppercase; letter-spacing:
 .next { background: #10213a; border: 1px solid #6ba5ff; color: #d8e6ff; border-radius: 12px; padding: 8px 10px; font-size: 15px; text-align: center; margin: 4px 0 6px; }
 .next b { color: #fff; }
 .hor div { display: grid; grid-template-columns: 52px 70px 1fr; padding: 3px 4px; border-bottom: 1px solid #1e1e2e; font-size: 15px; }
-.hor .past { color: #70708a; } .hor .nx { color: #fff; font-weight: 800; }
+.hor .past { color: #70708a; }
+.pause { text-align: center; font-size: 54px; font-weight: 900; letter-spacing: 6px; color: #f5c518; margin: 14px 0 6px; line-height: 1; }
+.pause small { display: block; font-size: 13px; letter-spacing: 0; font-weight: 600; color: #b0b0c8; margin-top: 8px; } .hor .nx { color: #fff; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -129,12 +131,32 @@ function matchFini(d) {
 
 function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
+function msBlock(d, titre, pause) {
+  var ms = (d.matchs || []).filter(function(m){ return !pause || (m.sets && m.sets.length); });
+  if (!ms.length) return '';
+  var ordre = pause ? ms.slice().reverse() : ms.filter(function(m){ return m.cur; }).concat(ms.filter(function(m){ return !m.cur; }).reverse());
+  var h = '<h3>' + titre + '</h3><div class="ms">';
+  ordre.forEach(function(m){
+    var cur = m.cur && !pause;
+    h += '<div class="' + (cur ? 'mcur' : '') + '"><div class="mrow"><span class="l">' + esc(d.equipe) + '</span><b>' + m.g + '</b><i>:</i><b>' + m.p + '</b><span class="r">' + esc(m.adv) + '</span></div>';
+    h += '<div class="msets">' + (m.sets || []).map(function(x){
+      var c = !x.fini ? 'c' : (x.nous > x.eux ? 'w' : 'p');
+      return '<span class="' + c + '">' + x.nous + '-' + x.eux + '</span>';
+    }).concat(cur ? ['en cours'] : []).join(' · ') + '</div></div>';
+  });
+  return h + '</div>';
+}
 function render() {
   var app = document.getElementById('app');
   if (!LIVE_DB || !code) { app.innerHTML = '<div class="msg">Lien incomplet.<br>Redemande le lien à l\'entraîneur.</div>'; return; }
-  if (!data) { app.innerHTML = (HOR ? horBlock() : '') + '<div class="msg">Aucun match diffusé pour l\'instant.<br>La page se mettra à jour toute seule.</div>'; return; }
-  if (!data.on) { app.innerHTML = (HOR ? horBlock() : '') + '<div class="msg">📡 Diffusion en pause.<br>La page se mettra à jour toute seule quand elle reprendra.</div>'; return; }
+  if (!data || !data.on) { app.innerHTML = '<div class="msg">Aucune diffusion en ce moment.<br>La page se mettra à jour toute seule.</div>'; return; }
   var d = data, h = '';
+  if (d.pause) {   // 4.3 : entre deux matchs
+    h += '<div class="pause">PAUSE<small>entre deux matchs · le direct reprendra au premier point</small></div>';
+    h += msBlock(d, 'Résultats d\'aujourd\'hui', true);
+    if (HOR) h += horBlock();
+    app.innerHTML = h; return;
+  }
   var age = d.ts ? (Date.now() - d.ts) / 60000 : 0;
   if (age > 3 && setEnCours(d)) h += '<div class="net">📶 Le réseau du gymnase est déficient en ce moment. Le score se mettra à jour dès que la connexion reviendra.<br><small>Dernier score reçu il y a ' + Math.round(age) + ' min.</small></div>';
   h += '<div class="top"><b>' + esc(d.equipe) + ' vs ' + esc(d.adv) + '</b><br>' + esc(d.tournoi) + ' · ' + esc(d.match) + '</div>';
@@ -143,19 +165,7 @@ function render() {
   h += '<div class="mid">VS</div>';
   h += '<div><div class="tname">' + esc(d.adv) + '</div><div class="num">' + (d.eux || 0) + '</div><div class="serve">' + (d.sert === 'A' ? '● au service' : '') + '</div></div>';
   h += '</div><div class="setlbl">Set ' + esc(d.set) + '</div>';
-  var ms = d.matchs || [];
-  if (ms.length) {
-    var ordre = ms.filter(function(m){ return m.cur; }).concat(ms.filter(function(m){ return !m.cur; }).reverse());
-    h += '<h3>Matchs du tournoi</h3><div class="ms">';
-    ordre.forEach(function(m){
-      h += '<div class="' + (m.cur ? 'mcur' : '') + '"><div class="mrow"><span class="l">' + esc(d.equipe) + '</span><b>' + m.g + '</b><i>:</i><b>' + m.p + '</b><span class="r">' + esc(m.adv) + '</span></div>';
-      h += '<div class="msets">' + (m.sets || []).map(function(x){
-        var c = !x.fini ? 'c' : (x.nous > x.eux ? 'w' : 'p');
-        return '<span class="' + c + '">' + x.nous + '-' + x.eux + '</span>';
-      }).concat(m.cur ? ['en cours'] : []).join(' · ') + '</div></div>';
-    });
-    h += '</div>';
-  }
+  h += msBlock(d, 'Matchs du tournoi', false);
   var fil = d.fil || [];
   if (fil.length) {
     h += '<h3>Derniers points</h3><div class="fil">';
