@@ -125,6 +125,9 @@ body {
 }
 .pname { font-size: 15px; font-weight: 700; min-width: 40px; color: #ffffff; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .pname:active { opacity: .55; }
+.svt-badge.rec { background: rgba(190,120,255,.25); color: #c48cff; margin-left: 3px; }
+.pname.atd-flash { animation: atdFlash .45s ease-out; }
+@keyframes atdFlash { 0% { background: rgba(190,120,255,.7); border-radius: 6px; } 100% { background: transparent; } }
 .svt-badge.red { background: rgba(255,69,58,.22); color: #ff5a4f; margin-left: 3px; }
 .svt-badge {
   display: inline-flex; align-items: center; justify-content: center;
@@ -444,7 +447,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 5</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 6</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -824,7 +827,11 @@ var BASE_LINEUP = ['Cam','Lau','Dalie','ALP','Gab','Kiki'];
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
-function freshStats() { return {srv:0, err:0, pts:0, ast:0, rp:0, rm:0, as:0, svt:0, def:0}; }
+function freshStats() { return {srv:0, err:0, pts:0, ast:0, rp:0, rm:0, as:0, svt:0, def:0, atd:0}; }
+// 4.3 : passes reçues par une attaquante = Pts sans les As + Err + attaques défendues (D)
+function recOf(st) { return ((st.pts||0) - (st.as||0)) + (st.err||0) + (st.atd||0); }
+// 4.3 : efficacité en attaque = (Pts sans As − Err) / passes reçues
+function effAtt(st) { var r = recOf(st); return r ? Math.round(((st.pts||0) - (st.as||0) - (st.err||0)) / r * 100) + '%' : ''; }
 
 function freshSet(names, roles) {
   var stats = {}; var setRoles = {}; var setAbsent = {}; var setPos = {};
@@ -973,7 +980,7 @@ function load() {
               if (s.roles[n] === undefined) s.roles[n] = 'A';
               if (s.absent[n] === undefined) s.absent[n] = false;
               if (s.startPos[n] === undefined) s.startPos[n] = (s.roles[n] === 'L') ? 7 : 0;
-              ['srv','err','pts','ast','rp','rm','as','svt','def'].forEach(function(k){
+              ['srv','err','pts','ast','rp','rm','as','svt','def','atd'].forEach(function(k){
                 if (s.stats[n][k] === undefined) s.stats[n][k] = 0;
               });
             });
@@ -1264,7 +1271,7 @@ function serveTurn(s) {
 }
 function nameDiv(n, role, d) {
   var sid = safeId(n);
-  var tag = (role === 'P' || role === 'L' || role === 'C') ? '<span class="role-tag '+role+'">'+role+'</span>' : '';
+  var tag = (role === 'C') ? '<span class="role-tag C">C</span>' : '';   // 4.3 : P et L retirés
   var badge;
   if (role === 'L') badge = '<span class="svt-badge" id="c-'+sid+'-badge">'+liberoContacts(d)+'</span>';
   else {
@@ -1272,6 +1279,7 @@ function nameDiv(n, role, d) {
     if (st && st.n === n) badge = '<span class="svt-badge" id="c-'+sid+'-badge">'+st.base+'</span>'+
                                   '<span class="svt-badge red">'+((d.svt||0) - st.base + 1)+'</span>';
     else badge = '<span class="svt-badge" id="c-'+sid+'-badge">'+(d.svt||0)+'</span>';
+    if (role !== 'P') badge += '<span class="svt-badge rec" id="c-'+sid+'-rec">'+recOf(d)+'</span>';   // 4.3 : passes reçues dans le set
   }
   return '<div class="pname" data-n="'+n+'" data-t="svt" data-drag="'+n+'">'+n+tag+badge+'</div>';
 }
@@ -1975,6 +1983,7 @@ var ACE_HOLD_MS = 450;
 var aceTimer = null;
 var aceJustFired = false;
 
+function updRec(n) { var e = document.getElementById('c-'+safeId(n)+'-rec'), st = S().stats[n]; if (e && st) e.textContent = recOf(st); }
 function logAce(n) {
   snap();
   var s = S();
@@ -1982,6 +1991,7 @@ function logAce(n) {
   s.stats[n].as++;
   var elPts = document.getElementById('c-'+safeId(n)+'-pts');
   if (elPts) elPts.textContent = s.stats[n].pts;
+  updRec(n);
   logEv({e:'st', n:n, t:'as', sc: autoScoreEnabled ? 'N' : null});
   if (autoScoreEnabled) { addScore(s, 'N', 1); renderScore(); }
   if (autoScoreEnabled) rallyEnd('N', n);
@@ -2021,9 +2031,11 @@ document.getElementById('players').addEventListener('click', function(e) {
   // Pour la libero, le tap sur le nom (normalement "svt" = service exécuté, sans
   // pertinence pour elle) compte plutôt les fois où elle touche la balle en premier
   // en défense (def) — même geste, donnée différente selon le rôle.
-  if (t === 'svt' && (S().roles[n] || 'A') === 'L') t = 'def';
-  if (t === 'svt') {               // 4.0 : le service est compté tout seul ; l'appui corrige la serveuse
-    snap(); serverTapped(n); save(); return;
+  // 4.3 : pour les autres, le toucher du nom = attaque défendue (D). La serveuse se corrige
+  // avec les flèches de rotation ou l'écran Ordre.
+  if (t === 'svt') {
+    t = ((S().roles[n] || 'A') === 'L') ? 'def' : 'atd';
+    btn.classList.remove('atd-flash'); void btn.offsetWidth; btn.classList.add('atd-flash');
   }
   snap();
   var s = S();
@@ -2039,6 +2051,7 @@ document.getElementById('players').addEventListener('click', function(e) {
   }
   logEv({e:'st', n:n, t:t, sc:sc});
   if ((s.roles[n] || 'A') === 'L') { var bd = document.getElementById('c-'+safeId(n)+'-badge'); if (bd) bd.textContent = liberoContacts(s.stats[n]); }
+  updRec(n);
   if (sc) rallyEnd(sc, t === 'srv' ? n : null);
   save();
 });
@@ -2072,10 +2085,12 @@ document.getElementById('btnUndo').onclick = function() {
   activeNames().forEach(function(n) {
     var sid = safeId(n);
     var st = s.stats[n] || freshStats();
-    ['srv','err','pts','ast','rp','rm','as','svt','def'].forEach(function(k){
+    ['srv','err','pts','ast','rp','rm','as','svt','def','atd'].forEach(function(k){
       var e = document.getElementById('c-'+sid+'-'+k);
       if (e) e.textContent = st[k] || 0;
     });
+    var er = document.getElementById('c-'+sid+'-rec'); if (er) er.textContent = recOf(st);
+    var eb = document.getElementById('c-'+sid+'-badge'); if (eb && (s.roles[n] || 'A') === 'L') eb.textContent = liberoContacts(st);
   });
   renderScore();
   save(); toast('Stat annulée');
@@ -2352,7 +2367,7 @@ function tournamentCumul() {
 
   var matchesPlayed = {};
   t.names.forEach(function(n){
-    totals[n] = freshStats();
+    totals[n] = freshStats(); totals[n].rec = 0;
     matchesPlayed[n] = 0;
   });
   t.matches.forEach(function(m){
@@ -2361,7 +2376,7 @@ function tournamentCumul() {
     if (res === 'NP') return; // match pas joué du tout
     m.names.forEach(function(n){
       if (m.absent[n]) return;
-      if (!(n in totals)) { totals[n] = freshStats(); matchesPlayed[n] = 0; }
+      if (!(n in totals)) { totals[n] = freshStats(); totals[n].rec = 0; matchesPlayed[n] = 0; }
       matchesPlayed[n]++;
       SETS(m).forEach(function(i){
         var s = m.sets[i];
@@ -2379,6 +2394,8 @@ function tournamentCumul() {
         totals[n].as  += st.as||0;
         totals[n].svt += st.svt||0;
         totals[n].def += st.def||0;
+        totals[n].atd += st.atd||0;
+        if ((s.roles[n] || 'A') !== 'L') totals[n].rec += recOf(st);   // passes reçues : pas la libero
       });
     });
   });
@@ -2486,6 +2503,18 @@ function renderCumulTable() {
           pad(mj ? ptsDisplay : '-',4) + pad(mj ? st.ast : '-',4) + pad(mj ? st.rp : '-',3) +
           pad(mj ? st.rm : '-',3) + pad(effStr||'-',5) + pad(pmStr||'-',5) + '\n';
   });
+  // 4.3 : distribution des passes (sans la libero)
+  var tot = 0; sorted.forEach(function(n){ tot += (totals[n] && totals[n].rec) || 0; });
+  t1 += '\nPASSES REÇUES\n';
+  t1 += 'Joueuse     D  Reçues  %Pass  EffAtt\n';
+  t1 += '─────────────────────────────────────\n';
+  sorted.slice().sort(function(x, y){ return ((totals[y]||{}).rec||0) - ((totals[x]||{}).rec||0); }).forEach(function(n){
+    var st = totals[n] || freshStats(), mj = matchesPlayed[n] || 0;
+    if (!mj || !(st.rec || st.atd)) return;
+    t1 += padR(n,9) + pad(st.atd||0,4) + pad(st.rec||0,8) + pad(tot ? Math.round(st.rec/tot*100)+'%' : '-',7) +
+          pad(st.rec ? Math.round((st.pts - st.as - st.err)/st.rec*100)+'%' : '-',8) + '\n';
+  });
+  t1 += 'EffAtt = (Pts sans As − Err) ÷ Reçues\n';
   document.getElementById('cumulTable').textContent = t1;
 }
 
@@ -2928,7 +2957,8 @@ function buildTournamentPreviewText() {
     txt += '\n';
   });
 
-  txt += 'Srv=Service manqué · Ast=Assist · Err=Erreur · Pts=Point · R+/R−=Réception · ErT=Srv+Err\n\n';
+  txt += 'Srv=Service manqué · Ast=Assist · Err=Erreur · Pts=Point · R+/R−=Réception · ErT=Srv+Err\n';
+  txt += 'D=Attaque défendue · Reçues=Passes reçues (Pts sans As + Err + D)\n\n';
   txt += tournamentRankingBlock();
   var ct = 0, cs = 0;
   t.matches.forEach(function(m){ SETS(m).forEach(function(si){ var c = corrCount(m.sets[si]); if (c.tot) { ct += c.tot; cs++; } }); });
@@ -2948,13 +2978,13 @@ function tournamentRankingBlock() {
   var out = '══════════════════════════════\n';
   out += 'CLASSEMENT DU TOURNOI · POINTS\n';
   out += '══════════════════════════════\n';
-  out += padR('Joueuse',10) + pad('ErrTot',7) + pad('Pts',6) + pad('Pts−Err',8) + '\n';
-  out += '──────────────────────────────────────\n';
+  out += padR('Joueuse',10) + pad('ErrTot',7) + pad('Pts',6) + pad('Pts−Err',8) + pad('D',5) + pad('Reçues',8) + '\n';
+  out += '─────────────────────────────────────────────────\n';
   names.forEach(function(n){
     var st = c.totals[n] || freshStats();
     var errTot = (st.srv||0) + (st.err||0);
     var diff = (st.pts||0) - errTot;
-    out += padR(n,10) + pad(errTot,7) + pad(st.pts||0,6) + pad(diff,8) + '\n';
+    out += padR(n,10) + pad(errTot,7) + pad(st.pts||0,6) + pad(diff,8) + pad(st.atd||0,5) + pad(st.rec||0,8) + '\n';
   });
   return out;
 }
@@ -3073,7 +3103,7 @@ function csvText(rows) {
 function buildAllCSV() {
   var rows = [['VBall 4.1 - Tous les tournois'], ['Exporté le', new Date().toLocaleDateString('fr-FR')], []];
   rows.push(['DÉTAIL PAR SET']);
-  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts']);
+  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts','D','Reçues','EffAtt%']);
   DB.tournaments.forEach(function(t){ detailRows(t).forEach(function(r){ rows.push(r); }); });
   rows.push([]);
   rows.push(['FIL DES ÉCHANGES']);
@@ -3095,7 +3125,8 @@ function detailRows(t) {
         var st = s.stats[n]; if (!st) return;
         out.push([t.name, m.name, m.adverse||ADV_NONE, si, sn, sa, n, s.roles[n]||'A',
           st.srv||0, st.svt||0, st.as||0, st.err||0, (st.pts||0)-(st.as||0), st.ast||0, st.rp||0, st.rm||0,
-          (st.srv||0)+(st.err||0), st.def||0, (s.roles[n]||'A') === 'L' ? liberoContacts(st) : '']);
+          (st.srv||0)+(st.err||0), st.def||0, (s.roles[n]||'A') === 'L' ? liberoContacts(st) : '',
+          st.atd||0, (s.roles[n]||'A') === 'L' ? '' : recOf(st), (s.roles[n]||'A') === 'L' ? '' : effAtt(st)]);
       });
     });
   });
@@ -3128,14 +3159,15 @@ function buildTournamentCSV() {
 
   // Détail par set de chaque match
   rows.push(['DÉTAIL PAR SET']);
-  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts']);
+  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts','D','Reçues','EffAtt%']);
   detailRows(t).forEach(function(r){ rows.push(r); });
   rows.push([]);
 
   // Cumul par joueuse
   rows.push(['CUMUL DU TOURNOI']);
-  rows.push(['Joueuse','Matchs joués','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Eff%','Pts/Match','Neutre','Contacts']);
+  rows.push(['Joueuse','Matchs joués','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Eff%','Pts/Match','Neutre','Contacts','D','Reçues','%Passes','EffAtt%']);
   var c = tournamentCumul();
+  var totRec = 0; t.names.forEach(function(n){ totRec += (c.totals[n] && c.totals[n].rec) || 0; });
   var sorted = t.names.slice().sort(function(x,y){
     return (c.totals[y]?c.totals[y].pts:0) - (c.totals[x]?c.totals[x].pts:0);
   });
@@ -3149,7 +3181,9 @@ function buildTournamentCSV() {
     var eft = (st.pts + st.err + st.srv) ? Math.round(st.pts/(st.pts+st.err+st.srv)*100) : ''; // basé sur pts brut (As inclus) = pointage final ; srv = service manqué compte comme erreur
     rows.push([n, mj, st.srv, st.svt, st.as, st.err, st.pts-st.as, st.ast, st.rp, st.rm, st.srv+st.err,
                eft !== '' ? eft + '%' : '',
-               mj ? (st.pts/mj).toFixed(2) : '', st.def||0, (st.rp||st.rm||st.def) ? liberoContacts(st) : '']); // Pts/Match basé sur le pointage final (brut)
+               mj ? (st.pts/mj).toFixed(2) : '', st.def||0, (st.rp||st.rm||st.def) ? liberoContacts(st) : '',
+               st.atd||0, st.rec||0, (totRec && st.rec) ? Math.round(st.rec/totRec*100) + '%' : '',
+               st.rec ? Math.round((st.pts - st.as - st.err)/st.rec*100) + '%' : '']); // Pts/Match basé sur le pointage final (brut)
   });
 
   // Notes par match
