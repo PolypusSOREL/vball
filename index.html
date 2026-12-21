@@ -3763,7 +3763,13 @@ document.getElementById('livePause').onclick = function(){
   haptic(); openLive();
 };
 // 4.3 : ouvrir la page des parents (dans Safari), pour voir exactement ce qu'ils voient
-document.getElementById('liveView').onclick = function(){ window.open(live.link(), '_blank'); };
+// 4.3 : dans l'icône iPhone, la page des parents (/vball/direct/) ferait partie de l'appli et
+// remplacerait VBall. x-safari-https:// demande à iOS de l'ouvrir dans le vrai Safari.
+document.getElementById('liveView').onclick = function(){
+  var u = live.link();
+  if (window.navigator.standalone) location.href = 'x-safari-' + u;
+  else window.open(u, '_blank');
+};
 document.getElementById('liveShare').onclick = function(){
   var u = live.link();
   if (navigator.share) { navigator.share({ title:'Score en direct · ' + LIVE_TEAM, url:u }).catch(function(){}); return; }
