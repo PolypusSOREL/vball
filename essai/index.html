@@ -447,7 +447,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 7</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 8</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -3748,7 +3748,13 @@ document.getElementById('livePause').onclick = function(){
   haptic(); openLive();
 };
 // 4.3 : ouvrir la page des parents (dans Safari), pour voir exactement ce qu'ils voient
-document.getElementById('liveView').onclick = function(){ window.open(live.link(), '_blank'); };
+// 4.3 : dans l'icône iPhone, la page des parents (/vball/direct/) ferait partie de l'appli et
+// remplacerait VBall. x-safari-https:// demande à iOS de l'ouvrir dans le vrai Safari.
+document.getElementById('liveView').onclick = function(){
+  var u = live.link();
+  if (window.navigator.standalone) location.href = 'x-safari-' + u;
+  else window.open(u, '_blank');
+};
 document.getElementById('liveShare').onclick = function(){
   var u = live.link();
   if (navigator.share) { navigator.share({ title:'Score en direct · ' + LIVE_TEAM, url:u }).catch(function(){}); return; }
