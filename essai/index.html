@@ -447,7 +447,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 6</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 7</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -1259,6 +1259,8 @@ function statBtns(n, role, d, canServe) {
 }
 // 4.1 : contacts de la libero = R+ + neutres (appui sur le chiffre) + R− + Err
 function liberoContacts(d) { return (d.rp||0) + (d.def||0) + (d.rm||0) + (d.err||0); }
+// 4.3 : moyenne de réception 0 à 3 (R+ = 3, neutre = 2, R− = 1, Err = 0). txt : virgule décimale
+function moyRec(d, txt) { var c = liberoContacts(d); if (!c) return ''; var v = ((3*(d.rp||0) + 2*(d.def||0) + (d.rm||0)) / c).toFixed(1); return txt ? v.replace('.', ',') : v; }
 // 4.1 : tour de service en cours. base = services de la serveuse avant ce tour.
 function serveTurn(s) {
   if (s.serve === 'N' && s.lineup && s.lineup[0] && s.stats[s.lineup[0]]) {
@@ -2515,6 +2517,15 @@ function renderCumulTable() {
           pad(st.rec ? Math.round((st.pts - st.as - st.err)/st.rec*100)+'%' : '-',8) + '\n';
   });
   t1 += 'EffAtt = (Pts sans As − Err) ÷ Reçues\n';
+  var libs = sorted.filter(function(n){ var st = totals[n]; return st && (matchesPlayed[n]||0) && (st.rp || st.rm || st.def); });
+  if (libs.length) {
+    t1 += '\nRÉCEPTION (LIBERO)\n';
+    t1 += 'Joueuse   R+   N  R−  Err  Moy\n';
+    t1 += '──────────────────────────────\n';
+    libs.forEach(function(n){ var st = totals[n];
+      t1 += padR(n,9) + pad(st.rp||0,3) + pad(st.def||0,4) + pad(st.rm||0,4) + pad(st.err||0,5) + pad(moyRec(st, true)||'-',5) + '\n'; });
+    t1 += 'Moy : R+=3, N=2, R−=1, Err=0\n';
+  }
   document.getElementById('cumulTable').textContent = t1;
 }
 
@@ -2914,17 +2925,18 @@ function buildSetBlock(si, matchObj) {
 
   if (liberos.length) {
     t += '\n──────────────────────────────\n';
-    t += 'Libero     Svt  Err  R+  R−  Pts\n';
+    t += 'Libero     Svt  Err  R+   N  R−  Pts  Moy\n';
     t += '──────────────────────────────\n';
     var lsvt=0, lerr=0, lrp=0, lrm=0, lpts=0;
     liberos.forEach(function(n){
       var st = s.stats[n];
       var vsvt=st.svt||0, verr=st.err||0, vrp=st.rp||0, vrm=st.rm||0, vpts=st.pts||0;
       lsvt+=vsvt; lerr+=verr; lrp+=vrp; lrm+=vrm; lpts+=vpts;
-      t += padR(n,9) + pad(vsvt,5) + pad(verr,5) + pad(vrp,4) + pad(vrm,4) + pad(vpts,5) + '\n';
+      t += padR(n,9) + pad(vsvt,5) + pad(verr,5) + pad(vrp,4) + pad(st.def||0,4) + pad(vrm,4) + pad(vpts,5) + pad(moyRec(st, true)||'-',5) + '\n';
     });
     t += '──────────────────────────────\n';
-    t += padR('TOTAL',9) + pad(lsvt,5) + pad(lerr,5) + pad(lrp,4) + pad(lrm,4) + pad(lpts,5) + '\n';
+    var ldef = 0; liberos.forEach(function(n){ ldef += s.stats[n].def||0; });
+    t += padR('TOTAL',9) + pad(lsvt,5) + pad(lerr,5) + pad(lrp,4) + pad(ldef,4) + pad(lrm,4) + pad(lpts,5) + pad(moyRec({rp:lrp, def:ldef, rm:lrm, err:lerr}, true)||'-',5) + '\n';
   }
   return t;
 }
@@ -2958,7 +2970,8 @@ function buildTournamentPreviewText() {
   });
 
   txt += 'Srv=Service manqué · Ast=Assist · Err=Erreur · Pts=Point · R+/R−=Réception · ErT=Srv+Err\n';
-  txt += 'D=Attaque défendue · Reçues=Passes reçues (Pts sans As + Err + D)\n\n';
+  txt += 'D=Attaque défendue · Reçues=Passes reçues (Pts sans As + Err + D)\n';
+  txt += 'Libero : N=Neutre · Moy=Moyenne de réception de 0 à 3 (R+=3, N=2, R−=1, Err=0)\n\n';
   txt += tournamentRankingBlock();
   var ct = 0, cs = 0;
   t.matches.forEach(function(m){ SETS(m).forEach(function(si){ var c = corrCount(m.sets[si]); if (c.tot) { ct += c.tot; cs++; } }); });
@@ -3103,7 +3116,7 @@ function csvText(rows) {
 function buildAllCSV() {
   var rows = [['VBall 4.1 - Tous les tournois'], ['Exporté le', new Date().toLocaleDateString('fr-FR')], []];
   rows.push(['DÉTAIL PAR SET']);
-  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts','D','Reçues','EffAtt%']);
+  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts','D','Reçues','EffAtt%','Moy rec']);
   DB.tournaments.forEach(function(t){ detailRows(t).forEach(function(r){ rows.push(r); }); });
   rows.push([]);
   rows.push(['FIL DES ÉCHANGES']);
@@ -3126,7 +3139,7 @@ function detailRows(t) {
         out.push([t.name, m.name, m.adverse||ADV_NONE, si, sn, sa, n, s.roles[n]||'A',
           st.srv||0, st.svt||0, st.as||0, st.err||0, (st.pts||0)-(st.as||0), st.ast||0, st.rp||0, st.rm||0,
           (st.srv||0)+(st.err||0), st.def||0, (s.roles[n]||'A') === 'L' ? liberoContacts(st) : '',
-          st.atd||0, (s.roles[n]||'A') === 'L' ? '' : recOf(st), (s.roles[n]||'A') === 'L' ? '' : effAtt(st)]);
+          st.atd||0, (s.roles[n]||'A') === 'L' ? '' : recOf(st), (s.roles[n]||'A') === 'L' ? '' : effAtt(st), (s.roles[n]||'A') === 'L' ? moyRec(st) : '']);
       });
     });
   });
@@ -3159,13 +3172,13 @@ function buildTournamentCSV() {
 
   // Détail par set de chaque match
   rows.push(['DÉTAIL PAR SET']);
-  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts','D','Reçues','EffAtt%']);
+  rows.push(['Tournoi','Match','Adversaire','Set','Score Nous','Score Adv','Joueuse','Role','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Neutre','Contacts','D','Reçues','EffAtt%','Moy rec']);
   detailRows(t).forEach(function(r){ rows.push(r); });
   rows.push([]);
 
   // Cumul par joueuse
   rows.push(['CUMUL DU TOURNOI']);
-  rows.push(['Joueuse','Matchs joués','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Eff%','Pts/Match','Neutre','Contacts','D','Reçues','%Passes','EffAtt%']);
+  rows.push(['Joueuse','Matchs joués','Srv','Svt','As','Err','Pts','Ast','R+','R-','ErrTot','Eff%','Pts/Match','Neutre','Contacts','D','Reçues','%Passes','EffAtt%','Moy rec']);
   var c = tournamentCumul();
   var totRec = 0; t.names.forEach(function(n){ totRec += (c.totals[n] && c.totals[n].rec) || 0; });
   var sorted = t.names.slice().sort(function(x,y){
@@ -3183,7 +3196,8 @@ function buildTournamentCSV() {
                eft !== '' ? eft + '%' : '',
                mj ? (st.pts/mj).toFixed(2) : '', st.def||0, (st.rp||st.rm||st.def) ? liberoContacts(st) : '',
                st.atd||0, st.rec||0, (totRec && st.rec) ? Math.round(st.rec/totRec*100) + '%' : '',
-               st.rec ? Math.round((st.pts - st.as - st.err)/st.rec*100) + '%' : '']); // Pts/Match basé sur le pointage final (brut)
+               st.rec ? Math.round((st.pts - st.as - st.err)/st.rec*100) + '%' : '',
+               (st.rp||st.rm||st.def) ? moyRec(st) : '']); // Pts/Match basé sur le pointage final (brut)
   });
 
   // Notes par match
