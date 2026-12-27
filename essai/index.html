@@ -448,7 +448,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
 <!-- HEADER -->
 <div class="header">
   <div class="header-row1">
-    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 9</span></span>
+    <span class="logo">VBALL 4.3 <span style="font-size:10px;color:#ffb800;">ESSAI 10</span></span>
     <span class="live-dot off" id="liveDot" title="Diffusion en direct">📡</span>
     <input class="adverse-input" id="advInput" type="text" placeholder="Équipe adverse…" maxlength="30">
   </div>
@@ -598,6 +598,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
       <button class="mbtn copy exp-btn" id="btnMail">📧 Envoyer par Mail</button>
       <button class="mbtn copy exp-btn" id="btnCsv" style="background:#00ff78; color:#0d0d14;">📊 CSV de ce tournoi</button>
       <button class="mbtn copy exp-btn" id="btnPreview" style="background:#2a2a3e; color:#fff; border:1px solid #4a4a6a;">👁 Aperçu texte</button>
+      <button class="mbtn copy exp-btn" id="btnQuick" style="background:#2a2a3e; color:#ffb800; border:1px solid rgba(255,184,0,.5);">⚡ Aperçu rapide</button>
       <div class="exp-sec">Tous les tournois</div>
       <button class="mbtn copy exp-btn" id="btnExpCsv2" style="background:rgba(0,255,120,.15); color:#00ff78; border:1px solid rgba(0,255,120,.4);">📊 CSV de tous les tournois</button>
       <button class="mbtn copy exp-btn" id="btnExpJson" style="background:rgba(0,229,229,.15); color:#00e5e5; border:1px solid rgba(0,229,229,.4);">💾 Sauvegarde .json</button>
@@ -1081,6 +1082,9 @@ function timeoutAlert(s, m) {
   var r = rallySeq(s), run = 0;
   for (var i = r.length - 1; i >= 0 && r[i].w === 'A'; i--) run++;
   if (!run) return false;
+  var fin = court ? 15 : 25;
+  if (n >= fin || a >= fin) return false;                                   // prolongation : plus d'intérêt
+  if (n === fin - 1 && a >= fin - 3 && a < n && run >= 2) return true;       // 24-22, 24-23 : balle de set qui fond
   if (a >= (court ? 13 : 23) && a > n) return true;
   return run >= (a >= (court ? 12 : 20) ? 3 : 4) && n - a <= 3;
 }
@@ -3348,6 +3352,36 @@ document.getElementById('btnCsv').onclick = function() {
 
 document.getElementById('btnPreview').onclick = function(){
   document.getElementById('previewPre').textContent = buildTournamentPreviewText();
+  document.getElementById('previewOverlay').classList.add('show');
+};
+// 4.3 : aperçu rapide : bilan d'équipe, distribution des passes, services (tournoi en cours)
+function buildQuickText() {
+  var t = T(), x = teamStats(), c = tournamentCumul();
+  var f = function(a){ return a[1] ? (a[0] / a[1]).toFixed(1).replace('.', ',') : '-'; };
+  var out = 'APERÇU RAPIDE · ' + t.name + '\n\n';
+  out += 'Side-out ' + pctTxt(x.so) + '\nBreak    ' + pctTxt(x.br) + '\n';
+  out += 'Erreurs par set : gagnés ' + f(x.g) + ' · perdus ' + f(x.p) + '\n\n';
+  var players = Object.keys(c.totals).filter(function(n){ return (c.matchesPlayed[n] || 0) && c.totals[n].rec; });
+  var tot = 0; players.forEach(function(n){ tot += c.totals[n].rec; });
+  players.sort(function(a, b){ return c.totals[b].rec - c.totals[a].rec; });
+  out += 'DISTRIBUTION DES PASSES\n';
+  out += padR('Joueuse',9) + pad('Reçues',7) + pad('%',5) + pad('Pts',5) + pad('Err',5) + '\n';
+  out += '───────────────────────────────\n';
+  players.forEach(function(n){ var st = c.totals[n];
+    out += padR(n,9) + pad(st.rec,7) + pad(tot ? Math.round(st.rec / tot * 100) + '%' : '-',5) + pad((st.pts||0) - (st.as||0),5) + pad(st.err||0,5) + '\n'; });
+  out += 'Pts sans les as · Err sans les services\n\n';
+  var sv = Object.keys(c.totals).filter(function(n){ return c.totals[n].svt; });
+  sv.sort(function(a, b){ return c.totals[b].svt - c.totals[a].svt; });
+  out += 'SERVICES\n';
+  out += padR('Joueuse',9) + pad('Total',6) + pad('As',4) + pad('Manq.',6) + pad('Réus.',6) + pad('%Réus.',7) + '\n';
+  out += '──────────────────────────────────────\n';
+  sv.forEach(function(n){ var st = c.totals[n], r = st.svt - (st.srv||0);
+    out += padR(n,9) + pad(st.svt,6) + pad(st.as||0,4) + pad(st.srv||0,6) + pad(r,6) + pad(Math.round(r / st.svt * 100) + '%',7) + '\n'; });
+  out += 'Réussis = mis en jeu, as compris\n';
+  return out;
+}
+document.getElementById('btnQuick').onclick = function(){
+  document.getElementById('previewPre').textContent = buildQuickText();
   document.getElementById('previewOverlay').classList.add('show');
 };
 document.getElementById('previewClose').onclick = function(){
