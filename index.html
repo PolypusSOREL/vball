@@ -85,6 +85,7 @@ body {
   border-radius: 14px;
   padding: 8px 10px;
 }
+.scoreboard.to-alert { border: 2px solid #ff3b3b; box-shadow: 0 0 10px rgba(255,59,59,.55); }
 .score-grid {
   display: grid;
   grid-template-columns: 1fr 40px 1fr;
@@ -597,6 +598,7 @@ body.corr .court, body.corr .bottom-rows, body.corr .bench-zone { opacity: .25; 
       <button class="mbtn copy exp-btn" id="btnMail">📧 Envoyer par Mail</button>
       <button class="mbtn copy exp-btn" id="btnCsv" style="background:#00ff78; color:#0d0d14;">📊 CSV de ce tournoi</button>
       <button class="mbtn copy exp-btn" id="btnPreview" style="background:#2a2a3e; color:#fff; border:1px solid #4a4a6a;">👁 Aperçu texte</button>
+      <button class="mbtn copy exp-btn" id="btnQuick" style="background:#2a2a3e; color:#ffb800; border:1px solid rgba(255,184,0,.5);">⚡ Aperçu rapide</button>
       <div class="exp-sec">Tous les tournois</div>
       <button class="mbtn copy exp-btn" id="btnExpCsv2" style="background:rgba(0,255,120,.15); color:#00ff78; border:1px solid rgba(0,255,120,.4);">📊 CSV de tous les tournois</button>
       <button class="mbtn copy exp-btn" id="btnExpJson" style="background:rgba(0,229,229,.15); color:#00e5e5; border:1px solid rgba(0,229,229,.4);">💾 Sauvegarde .json</button>
@@ -1062,8 +1064,49 @@ function renderMatchInfo() {
   document.getElementById('matchInfo').textContent = t.name + ' · ' + m.name + advPart;
 }
 
+// 4.3 : le fil des échanges d'un set : qui servait, qui a gagné (sans les corrections de score)
+function rallySeq(s) {
+  var cur = null, out = [];
+  (s.log || []).forEach(function(ev){
+    if (ev.e === 'sv') { cur = ev.side; return; }
+    var w = null;
+    if (ev.e === 'p') w = ev.side;
+    else if (ev.e === 'st' && ev.sc) w = ev.sc;
+    if (!w) return;
+    out.push({ srv:cur, w:w }); cur = w;
+  });
+  return out;
+}
+// 4.3 : side-out (on gagne quand eux servent), break (on gagne quand on sert), plus longue série adverse
+function soBreak(s) {
+  var r = rallySeq(s), so = [0,0], br = [0,0], run = 0, maxRun = 0;
+  r.forEach(function(x){
+    if (x.srv === 'A') { so[1]++; if (x.w === 'N') so[0]++; }
+    else if (x.srv === 'N') { br[1]++; if (x.w === 'N') br[0]++; }
+    run = (x.w === 'A') ? run + 1 : 0; if (run > maxRun) maxRun = run;
+  });
+  return { so:so, br:br, maxRun:maxRun };
+}
+function pctTxt(a) { return a[1] ? Math.round(a[0] / a[1] * 100) + '% (' + a[0] + '/' + a[1] + ')' : '-'; }
+// 4.3 : contour rouge du score = un temps mort serait à considérer
+//  avant 20 (12 au set 3) : 4 points adverses de suite et notre avance de 3 ou moins
+//  dès 20 (12) : 3 points adverses de suite et notre avance de 3 ou moins
+//  dès 23 (13) : l'adversaire devant, qui vient de marquer
+function timeoutAlert(s, m) {
+  var n = scoreOf(s,'N'), a = scoreOf(s,'A'), court = (m.curSet === 3);
+  var r = rallySeq(s), run = 0;
+  for (var i = r.length - 1; i >= 0 && r[i].w === 'A'; i--) run++;
+  if (!run) return false;
+  var fin = court ? 15 : 25;
+  if (n >= fin || a >= fin) return false;                                   // prolongation : plus d'intérêt
+  if (n === fin - 1 && a >= fin - 3 && a < n && run >= 2) return true;       // 24-22, 24-23 : balle de set qui fond
+  if (a >= (court ? 13 : 23) && a > n) return true;
+  return run >= (a >= (court ? 12 : 20) ? 3 : 4) && n - a <= 3;
+}
 function renderScore() {
   var s = S(); var m = M();
+  var sb = document.querySelector('.scoreboard');
+  if (sb) sb.classList.toggle('to-alert', !m.ended && timeoutAlert(s, m));
   document.getElementById('numNous').textContent = s.nous;
   document.getElementById('numAdv').textContent  = s.adv;
   var a = (m.adverse || 'ADV').toUpperCase().slice(0,10);
@@ -2541,6 +2584,9 @@ function renderCumulTable() {
       t1 += padR(n,9) + pad(st.rp||0,3) + pad(st.def||0,4) + pad(st.rm||0,4) + pad(st.err||0,5) + pad(moyRec(st, true)||'-',5) + '\n'; });
     t1 += 'Moy : R+=3, N=2, R−=1, Err=0\n';
   }
+  var tx = teamStats();
+  t1 += '\nÉQUIPE\nSide-out ' + pctTxt(tx.so) + '\nBreak    ' + pctTxt(tx.br) + '\n';
+  t1 += 'Erreurs par set : gagnés ' + (tx.g[1] ? (tx.g[0]/tx.g[1]).toFixed(1).replace('.', ',') : '-') + ' · perdus ' + (tx.p[1] ? (tx.p[0]/tx.p[1]).toFixed(1).replace('.', ',') : '-') + '\n';
   document.getElementById('cumulTable').textContent = t1;
 }
 
@@ -2976,6 +3022,8 @@ function buildTournamentPreviewText() {
       var ss = m.sets[si];
       if (!ss.nous && !ss.adv) return;   // set pas joué : on ne l'affiche pas
       txt += buildSetBlock(si, m);
+      var sbk = soBreak(ss);
+      txt += 'Side-out ' + pctTxt(sbk.so) + ' · Break ' + pctTxt(sbk.br) + ' · Plus longue série adverse : ' + sbk.maxRun + '\n';
       var cc = corrCount(ss);
       if (cc.tot) txt += 'Score corrigé : ' + corrLine(cc) + '\n';
       txt += '\n';
@@ -2988,10 +3036,38 @@ function buildTournamentPreviewText() {
   txt += 'D=Attaque défendue · Reçues=Passes reçues (Pts sans As + Err + D)\n';
   txt += 'Libero : N=Neutre · Moy=Moyenne de réception de 0 à 3 (R+=3, N=2, R−=1, Err=0)\n\n';
   txt += tournamentRankingBlock();
+  txt += teamBlock();
   var ct = 0, cs = 0;
   t.matches.forEach(function(m){ SETS(m).forEach(function(si){ var c = corrCount(m.sets[si]); if (c.tot) { ct += c.tot; cs++; } }); });
   if (ct) txt += '\nCorrections de score dans le tournoi : ' + ct + ' (dans ' + cs + ' set' + (cs > 1 ? 's' : '') + ')\n';
   return txt;
+}
+
+// 4.3 : bilan d'équipe du tournoi : side-out, break, erreurs par set (gagnés / perdus)
+function setErrs(s) { var e = 0; Object.keys(s.stats || {}).forEach(function(n){ e += (s.stats[n].srv||0) + (s.stats[n].err||0); }); return e; }
+function teamStats() {
+  var so = [0,0], br = [0,0], g = [0,0], p = [0,0], per = [];
+  T().matches.forEach(function(m){
+    var mso = [0,0], mbr = [0,0];
+    SETS(m).forEach(function(si){
+      var s = m.sets[si]; if (!s || !(s.nous || s.adv)) return;
+      var x = soBreak(s);
+      so[0] += x.so[0]; so[1] += x.so[1]; br[0] += x.br[0]; br[1] += x.br[1];
+      mso[0] += x.so[0]; mso[1] += x.so[1]; mbr[0] += x.br[0]; mbr[1] += x.br[1];
+      var N = scoreOf(s,'N'), A = scoreOf(s,'A'), e = setErrs(s);
+      if (N > A) { g[0] += e; g[1]++; } else if (A > N) { p[0] += e; p[1]++; }
+    });
+    if (mso[1] || mbr[1]) per.push({ m:m, so:mso, br:mbr });
+  });
+  return { so:so, br:br, g:g, p:p, per:per };
+}
+function teamBlock() {
+  var x = teamStats(), out = '\n══════════════════════════════\nBILAN D\'ÉQUIPE DU TOURNOI\n══════════════════════════════\n';
+  out += 'Side-out ' + pctTxt(x.so) + ' · Break ' + pctTxt(x.br) + '\n';
+  x.per.forEach(function(q){ out += '  ' + q.m.name + ' vs ' + (q.m.adverse || ADV_NONE) + ' : side-out ' + pctTxt(q.so) + ' · break ' + pctTxt(q.br) + '\n'; });
+  var f = function(a){ return a[1] ? (a[0] / a[1]).toFixed(1).replace('.', ',') : '-'; };
+  out += 'Erreurs (Srv+Err, libero incluse) par set : sets gagnés ' + f(x.g) + ' (' + x.g[1] + ' sets) · sets perdus ' + f(x.p) + ' (' + x.p[1] + ' sets)\n';
+  return out;
 }
 
 // Classement du tournoi complet (toutes joueuses, tous matchs), du plus grand nombre de
@@ -3291,6 +3367,36 @@ document.getElementById('btnCsv').onclick = function() {
 
 document.getElementById('btnPreview').onclick = function(){
   document.getElementById('previewPre').textContent = buildTournamentPreviewText();
+  document.getElementById('previewOverlay').classList.add('show');
+};
+// 4.3 : aperçu rapide : bilan d'équipe, distribution des passes, services (tournoi en cours)
+function buildQuickText() {
+  var t = T(), x = teamStats(), c = tournamentCumul();
+  var f = function(a){ return a[1] ? (a[0] / a[1]).toFixed(1).replace('.', ',') : '-'; };
+  var out = 'APERÇU RAPIDE · ' + t.name + '\n\n';
+  out += 'Side-out ' + pctTxt(x.so) + '\nBreak    ' + pctTxt(x.br) + '\n';
+  out += 'Erreurs par set : gagnés ' + f(x.g) + ' · perdus ' + f(x.p) + '\n\n';
+  var players = Object.keys(c.totals).filter(function(n){ return (c.matchesPlayed[n] || 0) && c.totals[n].rec; });
+  var tot = 0; players.forEach(function(n){ tot += c.totals[n].rec; });
+  players.sort(function(a, b){ return c.totals[b].rec - c.totals[a].rec; });
+  out += 'DISTRIBUTION DES PASSES\n';
+  out += padR('Joueuse',9) + pad('Reçues',7) + pad('%',5) + pad('Pts',5) + pad('Err',5) + '\n';
+  out += '───────────────────────────────\n';
+  players.forEach(function(n){ var st = c.totals[n];
+    out += padR(n,9) + pad(st.rec,7) + pad(tot ? Math.round(st.rec / tot * 100) + '%' : '-',5) + pad((st.pts||0) - (st.as||0),5) + pad(st.err||0,5) + '\n'; });
+  out += 'Pts sans les as · Err sans les services\n\n';
+  var sv = Object.keys(c.totals).filter(function(n){ return c.totals[n].svt; });
+  sv.sort(function(a, b){ return c.totals[b].svt - c.totals[a].svt; });
+  out += 'SERVICES\n';
+  out += padR('Joueuse',9) + pad('Total',6) + pad('As',4) + pad('Manq.',6) + pad('Réus.',6) + pad('%Réus.',7) + '\n';
+  out += '──────────────────────────────────────\n';
+  sv.forEach(function(n){ var st = c.totals[n], r = st.svt - (st.srv||0);
+    out += padR(n,9) + pad(st.svt,6) + pad(st.as||0,4) + pad(st.srv||0,6) + pad(r,6) + pad(Math.round(r / st.svt * 100) + '%',7) + '\n'; });
+  out += 'Réussis = mis en jeu, as compris\n';
+  return out;
+}
+document.getElementById('btnQuick').onclick = function(){
+  document.getElementById('previewPre').textContent = buildQuickText();
   document.getElementById('previewOverlay').classList.add('show');
 };
 document.getElementById('previewClose').onclick = function(){
